@@ -1,0 +1,198 @@
+"""Normalise gamedata/*.json into flat mech and weapon records.
+
+  python3 -I tools/model.py      -> prints a summary and writes gamedata/model.json
+Used by rebuild_builder.py.
+"""
+import os, re, json, collections
+
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+G = os.path.join(HERE, 'gamedata')
+LOCS = ['Head', 'CenterTorso', 'LeftTorso', 'RightTorso', 'LeftArm', 'RightArm', 'LeftLeg', 'RightLeg']
+SIZE_WORD = {'Extra Small': 'XS', 'Extra Large': 'XL', 'Large': 'L', 'Medium': 'M', 'Small': 'S'}
+SLOT_RX = re.compile(r'(Extra Small|Extra Large|Large|Medium|Small) (Energy|Ballistic|Missile|Omni)$')
+SKIP_MECH = re.compile(r'_(Boss|Cinematic|Test|Tutorial)$', re.I)
+
+
+def jl(name):
+    with open(os.path.join(G, name)) as f:
+        return json.load(f)
+
+
+def first(objs, cls_suffix):
+    return next(e for e in objs.values() if str(e.get('_class', '')).endswith(cls_suffix))
+
+
+def asset_name(ref):
+    return ((ref or {}).get('Id') or {}).get('PrimaryAssetName')
+
+
+def source_of(path):
+    m = re.match(r'(DLC\d+)/', path)
+    return m.group(1) if m else 'Base'
+
+
+# ---------------------------------------------------------------- slot types
+def slot_types():
+    out = {}
+    for objs in jl('slottypes.json').values():
+        for k, e in objs.items():
+            if e.get('_class') != 'MWSlotTypeDataAsset':
+                continue
+            m = SLOT_RX.match(e.get('SlotName') or '')
+            kind = (m.group(2), SIZE_WORD[m.group(1)]) if m else (e.get('SlotName') or k, '')
+            out[k.lower()] = {'name': e.get('SlotName'), 'type': kind[0], 'size': kind[1],
+                              'slots': e.get('SlotSize', 0)}
+    return out
+
+
+# --------------------------------------------------------------------- mechs
+def mechs():
+    st = slot_types()
+    strings = next(iter(jl('strings.json').values()))
+    armor = {k: v for objs in jl('armor.json').values() for k, v in objs.items()}
+    hps = {}
+    for path, objs in jl('hardpoints.json').items():
+        e = first(objs, 'HardpointAsset')
+        hps[path.split('/')[-1][:-4].lower()] = {
+            s['HardpointSlotID']: (s['SlotTypeAssetId']['Id']['PrimaryAssetName'],
+                                   s.get('MechPart', '').split('::')[-1])
+            for s in e['MechHardpoints']['WeaponSlots']}
+    rows = []
+    for path, objs in sorted(jl('mechs.json').items()):
+        key = path.split('/')[-1][:-4]          # file stem without _MDA
+        if SKIP_MECH.search(key):
+            continue
+        md = first(objs, 'MWMechDataAsset')['MechData']
+        ms = md['MechDataStats']; bs = ms['BaseStats']; mv = ms['MoveStats']
+        imp = ms.get('MechImportData', {}).get('BaseMechInformation', {})
+        hs = md['HealthDataStats']
+        chassis = strings.get(md.get('ChassisFullName', '').split(':')[-1], '')
+        variant = strings.get(md.get('VariantName', '').split(':')[-1], '') or key
+        model = (md.get('MechModel') or '').replace('_MDL', '').lower()
+        hp_set = hps.get(model)
+        sel = md.get('SelectedWeaponHardPoints', [])
+        if hp_set is None or not all(s in hp_set for s in sel):
+            hp_set = next(h for h in hps.values() if all(s in h for s in sel))
+        counts = collections.Counter(); detail = []
+        for s in sel:
+            stype, part = hp_set[s]
+            info = st.get(stype.lower())
+            if info is None or info['type'] in ('Large Weapon', 'Medium Hand', 'Small Lower Arm',
+                                                'Medium Battle Fist', 'Small Barrel Fist',
+                                                'Energized Weapon', 'Small Melee Punch'):
+                continue  # melee actuators and weapons
+            counts[(info['type'], info['size'])] += 1
+            detail.append(f"{part}:{info['type']}{('-' + info['size']) if info['size'] else ''}")
+        ea = md.get('EquipmentAllocation', {})
+        arm = asset_name(ea.get('ArmorDataAssetId')) or 'StandardArmor'
+        slots = collections.Counter()
+        for sd in ea.get('SlotData', []):
+            if asset_name(sd.get('SlotTypeDataAssetId')) == 'General_SlotType':
+                for loc, n in sd.get('SlotCounts', {}).items():
+                    slots[loc.split('::')[-1]] += n
+        rows.append({
+            'key': key, 'chassis': chassis, 'variant': variant,
+            'name': f'{chassis.upper()} {variant}'.strip(),
+            'source': source_of(path), 'techbase': (md.get('TechBase') or {}).get('TagName', '').split('.')[-1],
+            'tons': bs.get('Tons', 0), 'basetons': bs.get('BaseTons', 0),
+            'heatcap': bs.get('BaseHeatCapacity', 0), 'cooling': bs.get('BaseCoolingRate', 0),
+            'turnspeed': mv.get('TurnSpeed', 0), 'topspeed': mv.get('TopSpeed', 0),
+            'engine': md.get('EngineRating') or imp.get('EngineRating', 0),
+            'xl': bool(imp.get('bXLEngine')),
+            'armor': arm, 'armorperton': armor.get(arm, {}).get('ArmorPerTon', 32.0),
+            'structure': asset_name(ea.get('StructureDataAssetId')) or 'StandardStructure',
+            'heatsink': ((ea.get('AllowedHeatSinkType') or {}).get('TagName') or '').replace('Equipment.HeatSinks.', ''),
+            'maxarmor': {l: hs['MaxArmor'].get(l, 0) for l in LOCS},
+            'structurepts': {l: hs['MaxStructure'].get(l, 0) for l in LOCS},
+            'slots': sum(slots.values()),
+            'hardpoints': {f'{t}-{z}' if z else t: n for (t, z), n in counts.items()},
+            'hardpoint_list': ', '.join(detail),
+            'hero': bool(md.get('bIsSpecialMech')),
+        })
+    # display names must be unique for VLOOKUP; disambiguate with the file key
+    dup = collections.Counter(r['name'] for r in rows)
+    for r in rows:
+        if dup[r['name']] > 1:
+            r['name'] = f"{r['name']} [{r['key']}]"
+    return rows
+
+
+# ------------------------------------------------------------------- weapons
+QUIRK_FIELDS = {'DamagePercentage_Quirk_C': 'dmg', 'HeatGeneratedPercentage_Quirk_C': 'heat',
+                'CooldownPercentage_Quirk_C': 'cd', 'RangePercentage_Quirk_C': 'range',
+                'SpeedPercentage_Quirk_C': 'speed', 'DurationPercentage_Quirk_C': 'dur'}
+
+
+def weapons():
+    st = slot_types()
+    ammo = {}
+    for objs in jl('ammo.json').values():
+        e = first(objs, 'AmmoDataAsset')
+        tag = (e.get('AmmoType') or {}).get('TagName')
+        per_ton = e.get('Capacity', 0) / (e.get('Tons') or 1)
+        ammo.setdefault(tag, per_ton)
+        ammo[tag] = max(ammo[tag], per_ton)
+    out, unknown_quirks = [], collections.Counter()
+    for path, objs in sorted(jl('weapons.json').items()):
+        e = first(objs, 'WeaponDataAsset')
+        cls = e['_class'].replace('MW', '').replace('WeaponDataAsset', '')
+        key = (e.get('Stats') or {}).get('KeyName')
+        stem = path.split('/')[-1]
+        if cls not in ('Projectile', 'Missile', 'Trace') or not key or stem.lower() != key.lower():
+            continue  # tier variants (_Lvl*), brand variants, melee, AMS
+        slot = st.get((asset_name(e.get('WeaponSlotTypeAssetId')) or '').lower())
+        if not slot or slot['type'] not in ('Energy', 'Ballistic', 'Missile'):
+            continue  # turret / vehicle weapons without a mech slot
+        q = collections.defaultdict(float)
+        for item in (e.get('QuirkSet') or {}).get('QuirkList', []):
+            f = QUIRK_FIELDS.get(item['Quirk'])
+            if f: q[f] += item['Value']
+            elif not item['Quirk'].startswith('CBill'): unknown_quirks[item['Quirk']] += 1
+        sd = e['StatsData']
+        rng = sd.get('Range') or sd.get('Ranges') or {}
+        w = {'name': key, 'kind': cls, 'type': slot['type'], 'size': slot['size'],
+             'tons': e.get('Tonnage', 0), 'cbill': (sd.get('CBillBaseValueBigInt') or {}).get('Value', 0),
+             'cooldown': sd.get('Cooldown', 0) * (1 + q['cd']),
+             'maxrange': rng.get('MaxRange', 0) * (1 + q['range']) / 100,
+             'optrange': rng.get('OptimalRange', 0) * (1 + q['range']) / 100,
+             'techbase': (e.get('TechBase') or {}).get('TagName', '').split('.')[-1],
+             'source': source_of(path), 'display': e.get('Name', key),
+             'quirks': ', '.join(f'{k}{v:+.0%}' for k, v in sorted(q.items()) if v)}
+        tag = (sd.get('AmmoType') or {}).get('TagName')
+        w['ammoperton'] = ammo.get(tag, 0) if tag and tag != 'None' else 0
+        if cls == 'Projectile':
+            p = sd['Projectile']
+            times = max(1, p.get('NumberOfTimesToFire', 0)); proj = max(1, p.get('NumberOfProjectiles', 0))
+            w.update(times=times, proj=proj * times, delay=p.get('DelayBetweenFiring', 0),
+                     dmg=p.get('Damage', 0) * (1 + q['dmg']), heat=p.get('HeatGenerated', 0) * (1 + q['heat']),
+                     ammopershot=times if p.get('bConsumeAmmoOnSubsequentFire') else 1,
+                     jam=sd.get('MaxJamChance', 0) if sd.get('bWeaponCanJam') else 0,
+                     speed=p.get('Speed', 0) * (1 + q['speed']) / 100)
+        elif cls == 'Missile':
+            m = sd['MissileStats']; p = m['Projectile']
+            vol = max(1, p.get('NumberOfTimesToFire', 0)); n = m.get('NumberOfMissiles', 0)
+            w.update(volleys=vol, missiles=n * vol, interval=m.get('MissileInterval', 0),
+                     delay=p.get('DelayBetweenFiring', 0),
+                     dmg=p.get('Damage', 0) * (1 + q['dmg']), heat=p.get('HeatGenerated', 0) * (1 + q['heat']),
+                     heatdmg=p.get('HeatDamage', 0),
+                     ammopershot=n * (vol if p.get('bConsumeAmmoOnSubsequentFire') else 1))
+        else:
+            t = sd['Trace']
+            w.update(duration=t.get('Duration', 0) * (1 + q['dur']),
+                     dmg=t.get('DamageOverDuration', 0) * (1 + q['dmg']),
+                     heatdmg=t.get('HeatDamageOverDuration', 0),
+                     heat=t.get('HeatGeneratedOverDuration', 0) * (1 + q['heat']),
+                     ammopershot=1 if w['ammoperton'] else 0)
+        out.append(w)
+    return out, unknown_quirks
+
+
+if __name__ == '__main__':
+    M = mechs(); W, uq = weapons()
+    print('mechs', len(M), collections.Counter(r['source'] for r in M))
+    print('hardpoint kinds', collections.Counter(k for r in M for k in r['hardpoints']))
+    print('weapons', len(W), collections.Counter((w['kind'], w['type']) for w in W))
+    print('unknown quirks', uq)
+    print('no ammo/ton but ballistic/missile:', [w['name'] for w in W if w['type'] in ('Ballistic', 'Missile') and not w['ammoperton']])
+    with open(os.path.join(G, 'model.json'), 'w') as f:
+        json.dump({'mechs': M, 'weapons': W}, f, indent=1)
