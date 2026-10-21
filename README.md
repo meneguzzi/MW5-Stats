@@ -26,7 +26,7 @@ python3 -I tools/optimize.py TBR-PRIME --tech Clan --goal dps --min-range 300  #
 python3 -I tools/optimize.py MAD-4A --goal pareto --min-range 300  # every alpha / sustained-DPS trade-off
 ```
 
-Further options choose the Inner Sphere weapon tier (`--tier 0-5`, default 1) and restrict the weapons (`--tech IS|Clan|all`, `--exclude Flamer,MachineGun`, `--min-range`), the armor kept (`--armor 0.8` keeps 80% of max armor), the ammunition reserved (`--ammo-minutes 2`), whether equipment slots count (`--no-slots` ignores them), the heat sinks allowed (`--heatsinks`), and the number of builds listed (`--top N`).
+Further options choose the Inner Sphere weapon tier (`--tier 0-5`, default 1) and restrict the weapons (`--tech IS|Clan|all`, `--exclude Flamer,MachineGun`, `--min-range`), the minimum armor (`--armor 0.8` reserves 80% of max armor; spare tonnage also goes to armor, up to the maximum), the ammunition reserved (`--ammo-minutes 2`), whether equipment slots count (`--no-slots` ignores them), the heat sinks allowed (`--heatsinks`), and the number of builds listed (`--top N`).
 By default (`--heatsinks mixed`) the optimiser chooses how many single and double heat sinks to fit, using the chassis's double type (IS double on single-sink chassis); `--heatsinks single`, `double`, `clan-double` or `chassis` restricts it to one type, and a list such as `single,clan-double` allows exactly those types.
 Heat sinks first fill the engine heat-sink slots, one heat sink of any type per slot.
 The remaining heat sinks must fit whole inside one location, so a double needs 3 (IS) or 2 (Clan) free equipment slots in the same location, while singles and ammunition bins take any slot left; the optimiser prints where each item goes.
@@ -44,6 +44,15 @@ For the MAD-4A with IS weapons and full armor, the single-objective goals find t
 |---|---|---|
 | Alpha | 3x Binary Laser (Blazer), 2x Medium Pulse Laser, +4 IS double heat sinks | 66 damage per volley at 47.2 heat (capacity 48), 9.4 DPS, 10 s to overheat, 2.6 sustained DPS |
 | Sustained DPS, range >= 300 m | 1x Medium Laser (Short Burst), 2x Medium Pulse Laser, 2x Medium X-Pulse Laser, +32 single and 4 IS double heat sinks | 9.39 sustained DPS (10.2 all-out), 185 s to overheat |
+
+The optimiser can also fit *mech upgrades*, the upgrade blueprints the game applies to a 'Mech's upgrade slots (5 to 10 per variant), such as Damage Tuning or Refined Armor.
+Without `--traits` it fits none.
+`--traits dmg-e2,cap1` fixes the listed upgrades, a bare `--traits` lets the optimiser choose them, and `--traits armor2,auto` fixes some and lets it choose the rest; `python3 -I tools/traits.py` and `--help` list the mnemonics.
+Upgrade bonuses add to the weapon's tier bonuses of the same kind, and heat capacity and cooling bonuses apply to the mech's total; the game data does not confirm either rule.
+With upgrades chosen by the optimiser, the MAD-4A reaches 12.30 sustained DPS (from 9.39) and 79.2 alpha (from 66).
+Armor and structure upgrades only count towards the goals ending in `+hp`, which add protection (armor plus structure points) as a further objective and list the frontier.
+Thus, to trade armor against firepower, we lower the minimum armor and use such a goal, e.g. `--goal dps+hp --armor 0.7 --traits`, instead of passing `--armor` above 1, since max armor is a hard cap.
+Choosing upgrades for these frontiers is still slow (minutes on the MAD-4A).
 
 The optimiser uses the same damage, heat and tonnage model as the MechBuilder sheet; with single heat sinks only, its builds produce the same figures when entered in the sheet (`tools/verify_build.py` checks this without opening LibreOffice).
 However, the optimiser differs from the sheet in three ways: it mixes single and double heat sinks where the sheet assumes singles, it places heat sinks and ammunition in the slots of each location, and it rounds ammunition up to half tons.
@@ -90,7 +99,8 @@ python3 -I tools/odscalc.py "MW5 Mech Builder (rebuilt).ods" check WeaponStatsSu
 | `optimize.py` | Finds the best loadout for a mech: the search and its command line. |
 | `loadout.py` | Weapon metrics, the heat model and hardpoint fitting shared by the optimiser and its goals. |
 | `heatsinks.py` | Heat-sink types, engine and per-location placement, and the heat-sink mixes worth trying. |
-| `goals.py` | The optimisation goals (`alpha`, `dps`, `pareto`); a new goal is one subclass of `Goal` added to `GOALS`. |
+| `traits.py` | Mech upgrades: mnemonics, effects, and the upgrades relevant to a build. |
+| `goals.py` | The optimisation goals (`alpha`, `dps`, `pareto`, and each with `+hp`); a new goal is one subclass of `Goal` added to `GOALS`. |
 | `verify_build.py` | Enters a build in the rebuilt MechBuilder sheet in memory and prints the sheet's results. |
 | `sarna/html2md.py` | Converts the Sarna pages' tables to Markdown. |
 

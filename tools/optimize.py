@@ -31,9 +31,10 @@ Model notes (see loadout.py, heatsinks.py and traits.py for details):
 Search: a dynamic programme over hardpoints. The state is (half tons, equipment slots); in each state
 the partial builds dominated on the goal's `dims` are dropped. Each complete build then gets the
 heat-sink mixes its goal keeps (by default the one that maximises `hs_key`).
-With --traits auto the search alternates: search weapons with an upgrade set, try every upgrade set worth
-trying on the best weapon fits, then search again with the upgrade sets that came out best, until no
-new upgrade set wins (at most ROUNDS rounds).
+With --traits auto the search alternates: search weapons with an upgrade set, choose the best upgrade
+sets for the best REFIT_TOP weapon fits (every set when there are at most EXHAUSTIVE_MAX, else a Pareto
+local search), then search again with the upgrade sets that came out best, until no new upgrade set
+wins (at most ROUNDS rounds).
 """
 import sys, os, math, argparse, collections
 

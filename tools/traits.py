@@ -1,4 +1,4 @@
-"""Mech upgrades (the game's "mech traits"): data, mnemonics, effects and the combinations worth trying.
+"""Mech upgrades (the game's "mech traits"): data, mnemonics, effects, and the upgrades relevant to a build.
 
 Each upgrade costs 1 or 2 of the mech's upgrade slots (`traitslots`, 5-10 per variant). The modelled
 effects are:
@@ -8,8 +8,9 @@ effects are:
   * Reduced Heat Spikes, modelled as a heat quirk on every weapon;
   * armor and structure percentages, applied to the mounted armor and structure points.
 Movement, jump-jet, sensor, lock and missile-spread upgrades can be listed (they take slots) but have no
-effect in the model. Each upgrade family is taken at most once, I or II (EXCLUSIVE_LEVELS).
-The stacking rules above are assumptions: the game data does not say how the percentages combine.
+effect in the model. Each upgrade is taken at most once; level I and II of one family can be combined
+(EXCLUSIVE_LEVELS = False, confirmed by the user).
+The stacking rules above are assumptions: the game data does not say whether percentages add or compound.
 """
 import collections, json, os, re
 
