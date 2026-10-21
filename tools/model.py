@@ -85,11 +85,14 @@ def mechs():
             detail.append(f"{part}:{info['type']}{('-' + info['size']) if info['size'] else ''}")
         ea = md.get('EquipmentAllocation', {})
         arm = asset_name(ea.get('ArmorDataAssetId')) or 'StandardArmor'
-        slots = collections.Counter()
+        slots = collections.Counter(); engine_hs = 0
         for sd in ea.get('SlotData', []):
-            if asset_name(sd.get('SlotTypeDataAssetId')) == 'General_SlotType':
+            kind = asset_name(sd.get('SlotTypeDataAssetId'))
+            if kind == 'General_SlotType':
                 for loc, n in sd.get('SlotCounts', {}).items():
                     slots[loc.split('::')[-1]] += n
+            elif kind == 'EngineHeatsink_SlotType':
+                engine_hs += sum(sd.get('SlotCounts', {}).values())
         rows.append({
             'key': key, 'chassis': chassis, 'variant': variant,
             'name': f'{chassis.upper()} {variant}'.strip(),
@@ -105,6 +108,8 @@ def mechs():
             'maxarmor': {l: hs['MaxArmor'].get(l, 0) for l in LOCS},
             'structurepts': {l: hs['MaxStructure'].get(l, 0) for l in LOCS},
             'slots': sum(slots.values()),
+            'slotsbyloc': {l: slots.get(l, 0) for l in LOCS},   # general equipment slots per location
+            'enginehs': engine_hs,                               # engine heat-sink slots (one heat sink each)
             'hardpoints': {f'{t}-{z}' if z else t: n for (t, z), n in counts.items()},
             'hardpoint_list': ', '.join(detail),
             'hero': bool(md.get('bIsSpecialMech')),

@@ -188,9 +188,9 @@ class Calc:
         if isinstance(v, Err): raise v
         if v is None or v == '': return 0.0
         if isinstance(v, bool): return float(v)
-        if isinstance(v, str):
-            try: return float(v)
-            except ValueError: raise Err('#VALUE')
+        if isinstance(v, str):  # like LibreOffice: only plain numerals convert ("INF" does not)
+            if not re.fullmatch(r'\s*[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?\s*', v): raise Err('#VALUE')
+            return float(v)
         return float(v)
 
     def binop(self, op, a, b):

@@ -1,0 +1,10 @@
+.DS_Store
+# Python bytecode (any directory)
+__pycache__/
+*.py[cod]
+# LibreOffice lock files
+.~lock.*#
+
+# Data decoded from the game's assets (about 40 MB, regenerable with tools/dump_gamedata.py).
+# Uncomment to keep it out of the repository, e.g. before publishing it.
+# gamedata/
