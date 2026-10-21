@@ -26,7 +26,7 @@ python3 -I tools/optimize.py TBR-PRIME --tech Clan --goal dps --min-range 300  #
 python3 -I tools/optimize.py MAD-4A --goal pareto --min-range 300  # every alpha / sustained-DPS trade-off
 ```
 
-Further options restrict the weapons (`--tech IS|Clan|all`, `--exclude Flamer,MachineGun`, `--min-range`), the armor kept (`--armor 0.8` keeps 80% of max armor), the ammunition reserved (`--ammo-minutes 2`), whether equipment slots count (`--no-slots` ignores them), the heat sinks allowed (`--heatsinks`), and the number of builds listed (`--top N`).
+Further options choose the Inner Sphere weapon tier (`--tier 0-5`, default 1) and restrict the weapons (`--tech IS|Clan|all`, `--exclude Flamer,MachineGun`, `--min-range`), the armor kept (`--armor 0.8` keeps 80% of max armor), the ammunition reserved (`--ammo-minutes 2`), whether equipment slots count (`--no-slots` ignores them), the heat sinks allowed (`--heatsinks`), and the number of builds listed (`--top N`).
 By default (`--heatsinks mixed`) the optimiser chooses how many single and double heat sinks to fit, using the chassis's double type (IS double on single-sink chassis); `--heatsinks single`, `double`, `clan-double` or `chassis` restricts it to one type, and a list such as `single,clan-double` allows exactly those types.
 Heat sinks first fill the engine heat-sink slots, one heat sink of any type per slot.
 The remaining heat sinks must fit whole inside one location, so a double needs 3 (IS) or 2 (Clan) free equipment slots in the same location, while singles and ammunition bins take any slot left; the optimiser prints where each item goes.
@@ -96,7 +96,10 @@ python3 -I tools/odscalc.py "MW5 Mech Builder (rebuilt).ods" check WeaponStatsSu
 
 ## How the numbers are modelled
 
-We model every weapon at tier 1, that is, the base item without brand bonuses.
+The spreadsheet models every Inner Sphere weapon at tier 1, that is, the base item without brand bonuses, and the optimiser does the same unless given `--tier`.
+For tiers 0 and 2-5 the optimiser uses the weapon's tier asset and applies its bonuses, which reproduces Sarna's values for every tier we checked (ER PPC, Flamer and LRM 10 at tier 3; Large Chemical Laser at tiers 1, 3 and 5).
+One bonus, the cooldown reduction of MRMs, Large Chemical Lasers and SRM 2 Streams, is in seconds rather than a percentage, as the Large Chemical Laser's rates of fire on Sarna show.
+The X-pulse lasers remain unverified, since Sarna lists no values for them, and at tier 5 they dominate the sustained-DPS builds (19.03 DPS on the MAD-4A, against 14.39 without them); treat such builds with caution, or leave them out with `--exclude SmallXPulseLaser,MediumXPulseLaser,LargeXPulseLaser`.
 Clan weapons exist at a single tier, so we apply their built-in bonuses, which reproduces Sarna's tier-6 values.
 A burst autocannon fires all its shots on one trigger pull, and the time between pulls is the cooldown plus the time the burst takes to fire.
 A missile launcher likewise fires all its missiles, and every volley in the case of ATMs, on one trigger pull, so its cycle time includes the intervals between missiles and between volleys.

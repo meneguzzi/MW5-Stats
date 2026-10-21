@@ -125,7 +125,9 @@ def mechs():
 # ------------------------------------------------------------------- weapons
 QUIRK_FIELDS = {'DamagePercentage_Quirk_C': 'dmg', 'HeatGeneratedPercentage_Quirk_C': 'heat',
                 'CooldownPercentage_Quirk_C': 'cd', 'RangePercentage_Quirk_C': 'range',
-                'SpeedPercentage_Quirk_C': 'speed', 'DurationPercentage_Quirk_C': 'dur'}
+                'SpeedPercentage_Quirk_C': 'speed', 'DurationPercentage_Quirk_C': 'dur',
+                'Cooldown_Quirk_C': 'cd_s'}  # cd_s is in seconds (checked against Sarna's Large Chemical Laser tiers)
+# Quirks with no effect on the modelled stats: MinRange, SpreadRadius, IdealJamRatio, MinimumCooldown (UAC double-tap).
 
 
 def weapons(tier=1):
@@ -168,12 +170,12 @@ def weapons(tier=1):
         rng = sd.get('Range') or sd.get('Ranges') or {}
         w = {'name': key, 'kind': cls, 'type': slot['type'], 'size': slot['size'], 'tier': got_tier,
              'tons': e.get('Tonnage', 0), 'cbill': (sd.get('CBillBaseValueBigInt') or {}).get('Value', 0),
-             'cooldown': sd.get('Cooldown', 0) * (1 + q['cd']),
+             'cooldown': sd.get('Cooldown', 0) * (1 + q['cd']) + q['cd_s'],
              'maxrange': rng.get('MaxRange', 0) * (1 + q['range']) / 100,
              'optrange': rng.get('OptimalRange', 0) * (1 + q['range']) / 100,
              'techbase': techbase,
              'source': source_of(path), 'display': e.get('Name', key),
-             'quirks': ', '.join(f'{k}{v:+.0%}' for k, v in sorted(q.items()) if v)}
+             'quirks': ', '.join((f'{k}{v:+.2f}s' if k == 'cd_s' else f'{k}{v:+.0%}') for k, v in sorted(q.items()) if v)}
         tag = (sd.get('AmmoType') or {}).get('TagName')
         w['ammoperton'] = ammo.get(tag, 0) if tag and tag != 'None' else 0
         if cls == 'Projectile':

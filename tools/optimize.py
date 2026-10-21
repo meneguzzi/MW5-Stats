@@ -1,6 +1,6 @@
 """Find the best weapon loadout for one mech, using the Mech Builder's own damage/heat model.
 
-  python3 -I tools/optimize.py MECH [--goal alpha|dps|pareto] [--tech IS|Clan|all] [--armor 1.0]
+  python3 -I tools/optimize.py MECH [--goal alpha|dps|pareto] [--tech IS|Clan|all] [--tier 0-5] [--armor 1.0]
                                [--ammo-minutes 3] [--top 5] [--no-slots]
                                [--min-range METRES] [--exclude NAME,NAME]
                                [--heatsinks mixed|chassis|single|double|clan-double|TYPE,TYPE]
@@ -14,7 +14,8 @@ Module layout:
   optimize.py   the search and this command-line interface.
 
 Model notes (see loadout.py and heatsinks.py for details):
-  * weapons are tier 1 (base asset, no brand quirks); Clan weapons are their single tier-6 asset;
+  * Inner Sphere weapons are tier --tier (default 1: the base asset with no brand quirks; 0 and 2-5 apply
+    that tier's quirks, see model.weapons); Clan weapons are their single tier-6 asset;
   * ammo: enough for --ammo-minutes of continuous fire (the sheet uses 3), rounded up to half tons;
   * heat sinks: --heatsinks 'mixed' (default) lets the search choose singles and the chassis's double
     type (IS double on single-sink chassis); 'chassis' is only the type in the mech's data;
@@ -136,6 +137,7 @@ def main():
     ap.add_argument('mech')
     ap.add_argument('--goal', default='dps', choices=list(GOALS))
     ap.add_argument('--tech', default='IS', choices=['IS', 'Clan', 'all'])
+    ap.add_argument('--tier', type=int, default=1, choices=range(0, 6), help='Inner Sphere weapon tier (Clan is always 6)')
     ap.add_argument('--armor', type=float, default=1.0)
     ap.add_argument('--ammo-minutes', type=float, default=3)
     ap.add_argument('--top', type=int, default=5, help='builds listed for single-objective goals')
@@ -145,7 +147,7 @@ def main():
     ap.add_argument('--heatsinks', default='mixed',
                     help='mixed | chassis | single | double | clan-double | comma list, e.g. single,double')
     a = ap.parse_args()
-    M = model.mechs(); W, _ = model.weapons()
+    M = model.mechs(); W, _ = model.weapons(a.tier)
     mech = next((m for m in M if a.mech in (m['key'], m['name'])), None)
     if not mech:
         sys.exit(f'unknown mech {a.mech}')
@@ -166,7 +168,9 @@ def main():
     print('heat sinks allowed: ' + ' + '.join(HS_NAME[t] for t in hs_types)
           + f";  equipment slots by location: {', '.join(f'{LOC_ABBR[l]} {n}' for l, n in mech['slotsbyloc'].items() if n)}"
           + f";  engine heat-sink slots: {mech.get('enginehs', 0)}")
-    print(f'goal: {goal.name} ({goal.help}); tech: {a.tech}, ammo for {a.ammo_minutes:g} min, '
+    fallback = sorted(w['name'] for w in W if w['techbase'] != 'Clan' and w['tier'] != a.tier)
+    print(f'goal: {goal.name} ({goal.help}); tech: {a.tech}, IS weapons tier {a.tier}'
+          + (f' (tier 1 for {fallback})' if fallback else '') + f', ammo for {a.ammo_minutes:g} min, '
           f'min range {a.min_range:g} m' + (f', excluding {sorted(excl)}' if excl else '') + '\n')
     for i, r in enumerate(chosen, 1):
         report(mech, r, goal, hs_types, free, not a.no_slots, i)
