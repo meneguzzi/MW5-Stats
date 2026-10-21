@@ -1,19 +1,49 @@
 """Optimisation goals for tools/optimize.py.
 
-A goal tells the search three things:
+A goal tells the search four things:
   * dims        the Build fields the search may prune on, as (field, +1 to maximise | -1 to minimise);
                 a partial build is dropped only when another build with the same tonnage and slots
                 is at least as good on every one of them. List every field `score` depends on;
-  * score       the objective values for a complete build with given cooling and heat capacity,
-                or None when the build is unacceptable (e.g. its alpha would overheat);
+  * score       the objective values for a complete build in an Env (cooling, heat capacity and
+                protection), or None when the build is unacceptable (e.g. its alpha would overheat);
   * hs_key      which value to maximise when choosing heat sinks for one weapon fit (default: all
-                objectives in order).
+                objectives in order);
+  * keep        which heat-sink choices of one weapon fit to keep (default: the best by hs_key).
 A goal with one objective ranks builds and lists the --top best; a goal with several lists the whole
 Pareto frontier of its objectives.
 
-To add a goal, subclass Goal, fill in the fields and `score`, and add an instance to GOALS.
+To add a goal, subclass Goal, fill in the fields and `score`, and add an instance to GOALS. Every goal
+also gets a '<name>+hp' variant (WithHP) that adds protection as one more objective.
 """
+import math
+from collections import namedtuple
+
 from loadout import sustained_dps, alpha_fireable
+
+# The setting a complete build is scored in: cooling rate, heat capacity, and protection
+# (armor plus structure points, after upgrades).
+Env = namedtuple('Env', 'cool cap hp')
+
+
+def nondominated(items, keyfns):
+    """Items not dominated on keyfns (all maximised); one item per identical key vector (the first)."""
+    vecs = {}
+    for it in items:
+        vecs.setdefault(tuple(f(it) for f in keyfns), it)
+    pts = sorted(vecs.items(), key=lambda kv: tuple(-x for x in kv[0]))
+    if len(keyfns) == 1:
+        return [pts[0][1]] if pts else []
+    if len(keyfns) == 2:  # sweep: sorted by the first key, keep strictly better second keys
+        out, best = [], -math.inf
+        for k, it in pts:
+            if k[1] > best + 1e-9:
+                out.append(it); best = k[1]
+        return out
+    kept = []
+    for k, it in pts:
+        if not any(all(a >= b - 1e-9 for a, b in zip(q, k)) for q, _ in kept):
+            kept.append((k, it))
+    return [it for _, it in kept]
 
 
 class Goal:
@@ -21,12 +51,20 @@ class Goal:
     help = ''
     objectives = ()   # names of the values returned by score, all maximised
     dims = ()         # (Build field, +1|-1) used to prune partial builds
+    uses_hp = False   # whether score reads env.hp (armor and structure upgrades matter)
 
-    def score(self, b, cool, cap):
+    def score(self, b, env):
         raise NotImplementedError
 
     def hs_key(self, scores):
         return scores
+
+    def keep(self, cands):
+        """cands: (scores, (tons, slots), result) per heat-sink choice of one weapon fit.
+        Default: the best by hs_key, then the fewest tons and slots."""
+        if not cands:
+            return []
+        return [max(cands, key=lambda c: (tuple(self.hs_key(c[0])), -c[1][0], -c[1][1]))]
 
 
 class Alpha(Goal):
@@ -35,8 +73,8 @@ class Alpha(Goal):
     objectives = ('alpha',)
     dims = (('alpha', +1), ('aheat', -1))
 
-    def score(self, b, cool, cap):
-        return (b.alpha,) if alpha_fireable(b.aheat, cap) else None
+    def score(self, b, env):
+        return (b.alpha,) if alpha_fireable(b.aheat, env.cap) else None
 
 
 class SustainedDPS(Goal):
@@ -45,8 +83,8 @@ class SustainedDPS(Goal):
     objectives = ('sustained DPS',)
     dims = (('dps', +1), ('hps', -1))
 
-    def score(self, b, cool, cap):
-        return (sustained_dps(b.dps, b.hps, cool, cap),)
+    def score(self, b, env):
+        return (sustained_dps(b.dps, b.hps, env.cool, env.cap),)
 
 
 class AlphaDPSFrontier(Goal):
@@ -56,13 +94,44 @@ class AlphaDPSFrontier(Goal):
     objectives = ('alpha', 'sustained DPS')
     dims = (('dps', +1), ('hps', -1), ('alpha', +1), ('aheat', -1))
 
-    def score(self, b, cool, cap):
-        if not alpha_fireable(b.aheat, cap):
+    def score(self, b, env):
+        if not alpha_fireable(b.aheat, env.cap):
             return None
-        return (b.alpha, sustained_dps(b.dps, b.hps, cool, cap))
+        return (b.alpha, sustained_dps(b.dps, b.hps, env.cool, env.cap))
 
     def hs_key(self, scores):
         return scores[1:]  # alpha does not depend on heat sinks once it is fireable
 
 
-GOALS = {g.name: g for g in (Alpha(), SustainedDPS(), AlphaDPSFrontier())}
+class WithHP(Goal):
+    """A goal plus protection: armor and structure points, counting spare tonnage turned into armor
+    (up to the maximum) and the armor and structure upgrades. Lists the Pareto frontier."""
+
+    uses_hp = True
+
+    def __init__(self, base):
+        self.base = base
+        self.name = base.name + '+hp'
+        self.help = f'frontier of {base.name} and protection (armor + structure points)'
+        self.objectives = base.objectives + ('armor+structure',)
+        self.dims = base.dims
+
+    def score(self, b, env):
+        s = self.base.score(b, env)
+        return None if s is None else tuple(s) + (env.hp,)
+
+    def keep(self, cands):
+        # Heat sinks compete with armor for tonnage: keep the base goal's best choice at each heat-sink
+        # tonnage, then the ones not beaten on every objective.
+        by_tons = {}
+        for c in cands:
+            by_tons.setdefault(c[1][0], []).append(c)
+        best = []
+        for cs in by_tons.values():
+            i = self.base.keep([(c[0][:-1], c[1], i) for i, c in enumerate(cs)])[0][2]
+            best.append(cs[i])
+        return nondominated(best, [(lambda c, i=i: c[0][i]) for i in range(len(self.objectives))])
+
+
+_BASE = (Alpha(), SustainedDPS(), AlphaDPSFrontier())
+GOALS = {g.name: g for g in _BASE + tuple(WithHP(g) for g in _BASE)}

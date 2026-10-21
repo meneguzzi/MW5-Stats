@@ -110,6 +110,7 @@ def mechs():
             'slots': sum(slots.values()),
             'slotsbyloc': {l: slots.get(l, 0) for l in LOCS},   # general equipment slots per location
             'enginehs': engine_hs,                               # engine heat-sink slots (one heat sink each)
+            'traitslots': ea.get('TotalTraitSlots', 0),          # upgrade slots (mech traits)
             'hardpoints': {f'{t}-{z}' if z else t: n for (t, z), n in counts.items()},
             'hardpoint_list': ', '.join(detail),
             'hero': bool(md.get('bIsSpecialMech')),
@@ -128,6 +129,28 @@ QUIRK_FIELDS = {'DamagePercentage_Quirk_C': 'dmg', 'HeatGeneratedPercentage_Quir
                 'SpeedPercentage_Quirk_C': 'speed', 'DurationPercentage_Quirk_C': 'dur',
                 'Cooldown_Quirk_C': 'cd_s'}  # cd_s is in seconds (checked against Sarna's Large Chemical Laser tiers)
 # Quirks with no effect on the modelled stats: MinRange, SpreadRadius, IdealJamRatio, MinimumCooldown (UAC double-tap).
+
+
+def apply_quirks(w, q):
+    """Set w's quirked stats from its raw (unquirked) stats `w['_raw']` and quirk totals q."""
+    r = w['_raw']; g = lambda k: q.get(k, 0)
+    w['cooldown'] = r['cooldown'] * (1 + g('cd')) + g('cd_s')
+    w['maxrange'] = r['maxrange'] * (1 + g('range')); w['optrange'] = r['optrange'] * (1 + g('range'))
+    w['dmg'] = r['dmg'] * (1 + g('dmg')); w['heat'] = r['heat'] * (1 + g('heat'))
+    if 'speed' in r: w['speed'] = r['speed'] * (1 + g('speed'))
+    if 'duration' in r: w['duration'] = r['duration'] * (1 + g('dur'))
+    return w
+
+
+def with_quirks(w, extra):
+    """Copy of weapon record w with `extra` quirks (e.g. mech upgrades) added to its own; quirks of one
+    kind add up before they are applied."""
+    if not any(extra.values()):
+        return w
+    q = dict(w['_q'])
+    for k, v in extra.items():
+        q[k] = q.get(k, 0) + v
+    return apply_quirks(dict(w), q)
 
 
 def weapons(tier=1):
@@ -168,11 +191,11 @@ def weapons(tier=1):
             elif not item['Quirk'].startswith('CBill'): unknown_quirks[item['Quirk']] += 1
         sd = e['StatsData']
         rng = sd.get('Range') or sd.get('Ranges') or {}
+        raw = {'cooldown': sd.get('Cooldown', 0), 'maxrange': rng.get('MaxRange', 0) / 100,
+               'optrange': rng.get('OptimalRange', 0) / 100}
         w = {'name': key, 'kind': cls, 'type': slot['type'], 'size': slot['size'], 'tier': got_tier,
+             'tag': (e.get('WeaponType') or {}).get('TagName', ''),
              'tons': e.get('Tonnage', 0), 'cbill': (sd.get('CBillBaseValueBigInt') or {}).get('Value', 0),
-             'cooldown': sd.get('Cooldown', 0) * (1 + q['cd']) + q['cd_s'],
-             'maxrange': rng.get('MaxRange', 0) * (1 + q['range']) / 100,
-             'optrange': rng.get('OptimalRange', 0) * (1 + q['range']) / 100,
              'techbase': techbase,
              'source': source_of(path), 'display': e.get('Name', key),
              'quirks': ', '.join((f'{k}{v:+.2f}s' if k == 'cd_s' else f'{k}{v:+.0%}') for k, v in sorted(q.items()) if v)}
@@ -181,27 +204,25 @@ def weapons(tier=1):
         if cls == 'Projectile':
             p = sd['Projectile']
             times = max(1, p.get('NumberOfTimesToFire', 0)); proj = max(1, p.get('NumberOfProjectiles', 0))
+            raw.update(dmg=p.get('Damage', 0), heat=p.get('HeatGenerated', 0), speed=p.get('Speed', 0) / 100)
             w.update(times=times, proj=proj * times, delay=p.get('DelayBetweenFiring', 0),
-                     dmg=p.get('Damage', 0) * (1 + q['dmg']), heat=p.get('HeatGenerated', 0) * (1 + q['heat']),
                      ammopershot=times if p.get('bConsumeAmmoOnSubsequentFire') else 1,
-                     jam=sd.get('MaxJamChance', 0) if sd.get('bWeaponCanJam') else 0,
-                     speed=p.get('Speed', 0) * (1 + q['speed']) / 100)
+                     jam=sd.get('MaxJamChance', 0) if sd.get('bWeaponCanJam') else 0)
         elif cls == 'Missile':
             m = sd['MissileStats']; p = m['Projectile']
             vol = max(1, p.get('NumberOfTimesToFire', 0)); n = m.get('NumberOfMissiles', 0)
+            raw.update(dmg=p.get('Damage', 0), heat=p.get('HeatGenerated', 0))
             w.update(volleys=vol, missiles=n * vol, interval=m.get('MissileInterval', 0),
                      delay=p.get('DelayBetweenFiring', 0),
-                     dmg=p.get('Damage', 0) * (1 + q['dmg']), heat=p.get('HeatGenerated', 0) * (1 + q['heat']),
                      heatdmg=p.get('HeatDamage', 0),
                      ammopershot=n * (vol if p.get('bConsumeAmmoOnSubsequentFire') else 1))
         else:
             t = sd['Trace']
-            w.update(duration=t.get('Duration', 0) * (1 + q['dur']),
-                     dmg=t.get('DamageOverDuration', 0) * (1 + q['dmg']),
-                     heatdmg=t.get('HeatDamageOverDuration', 0),
-                     heat=t.get('HeatGeneratedOverDuration', 0) * (1 + q['heat']),
-                     ammopershot=1 if w['ammoperton'] else 0)
-        out.append(w)
+            raw.update(duration=t.get('Duration', 0), dmg=t.get('DamageOverDuration', 0),
+                       heat=t.get('HeatGeneratedOverDuration', 0))
+            w.update(heatdmg=t.get('HeatDamageOverDuration', 0), ammopershot=1 if w['ammoperton'] else 0)
+        w['_raw'] = raw; w['_q'] = dict(q)  # kept so that mech upgrades can re-apply quirks (with_quirks)
+        out.append(apply_quirks(w, q))
     return out, unknown_quirks
 
 
@@ -213,4 +234,5 @@ if __name__ == '__main__':
     print('unknown quirks', uq)
     print('no ammo/ton but ballistic/missile:', [w['name'] for w in W if w['type'] in ('Ballistic', 'Missile') and not w['ammoperton']])
     with open(os.path.join(G, 'model.json'), 'w') as f:
-        json.dump({'mechs': M, 'weapons': W}, f, indent=1)
+        json.dump({'mechs': M, 'weapons': [{k: v for k, v in w.items() if not k.startswith('_')} for w in W]},
+                  f, indent=1)

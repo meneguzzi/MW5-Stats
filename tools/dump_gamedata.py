@@ -34,6 +34,7 @@ groups = {
     'slottypes': re.compile(r'slottype[^/]*\.uasset$', re.I),
     'armor': re.compile(r'Objects/Mechs/_common/(Equipment/)?[A-Za-z]*(Armor|Structure)\.uasset$'),
     'strings': re.compile(r'Objects/Mechs/_common/Mech_StringTable\.uasset$'),
+    'traits': re.compile(r'Objects/Mechs/_common/MechTraits/.*\.uasset$'),  # mech upgrades and their classes
 }
 res = {g: {} for g in groups}
 errors = []
