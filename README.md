@@ -7,7 +7,7 @@ Thus, we extract the data directly from the game's asset files and rebuild the t
 
 This repository contributes three tools.
 First, we provide a rebuilt Mech Builder spreadsheet, `MW5 Mech Builder (rebuilt).ods`, with all 644 player mech variants, 134 weapons (tier-1 Inner Sphere plus Clan), Omni hardpoints, and plain LibreOffice formulas throughout.
-Second, we provide a loadout optimiser, `tools/optimize.py`, which finds the build with the highest alpha strike or sustained DPS for a given mech.
+Second, we provide a loadout optimiser, `tools/optimize.py`, which finds the build with the highest alpha strike or sustained DPS for a given mech, or the whole trade-off between the two.
 Finally, we provide the scripts that extract and decode the game's `.pak` file, using only the Python standard library.
 
 ## Quick start
@@ -23,6 +23,7 @@ The optimiser runs without setup:
 python3 -I tools/optimize.py MAD-4A --goal alpha                # biggest volley that does not overheat
 python3 -I tools/optimize.py MAD-4A --goal dps --min-range 300  # best sustained DPS, weapons reaching >= 300 m
 python3 -I tools/optimize.py TBR-PRIME --tech Clan --goal dps --min-range 300  # Timber Wolf (Mad Cat), Omni slots
+python3 -I tools/optimize.py MAD-4A --goal pareto --min-range 300  # every alpha / sustained-DPS trade-off
 ```
 
 Further options restrict the weapons (`--tech IS|Clan|all`, `--exclude Flamer,MachineGun`, `--min-range`), the armor kept (`--armor 0.8` keeps 80% of max armor), the ammunition reserved (`--ammo-minutes 2`), whether equipment slots count (`--no-slots` ignores them), the heat sinks allowed (`--heatsinks`), and the number of builds listed (`--top N`).
@@ -35,7 +36,9 @@ Slots rather than tonnage often limit doubles: with IS doubles only, the MAD-4A 
 The *alpha strike* is the damage of firing every weapon once, and the optimiser only accepts volleys whose heat stays below the mech's heat capacity.
 *Sustained DPS* is the all-out DPS multiplied by the fraction of time the mech can fire when it shoots until it reaches its heat capacity and then waits to cool down completely.
 A build is *heat-neutral* when its heat per second does not exceed its cooling, so it can fire indefinitely and its sustained DPS equals its all-out DPS.
-For the MAD-4A with IS weapons and full armor, the optimiser finds the following builds:
+The goal `pareto` lists the *Pareto frontier* of alpha and sustained DPS, that is, every build for which no other build has at least the same alpha and at least the same sustained DPS with one of them strictly higher; each build gets the heat sinks that maximise its sustained DPS while its alpha stays fireable.
+For the MAD-4A with weapons reaching at least 300 m, the frontier has 24 builds, from 3 Binary Lasers and 2 Medium Pulse Lasers (66 alpha, 5.46 sustained DPS) to a medium-laser build with 18.5 alpha and 9.39 sustained DPS.
+For the MAD-4A with IS weapons and full armor, the single-objective goals find the following builds:
 
 | Goal | Best build | Result |
 |---|---|---|
@@ -84,7 +87,10 @@ python3 -I tools/odscalc.py "MW5 Mech Builder (rebuilt).ods" check WeaponStatsSu
 | `rebuild_builder.py` | Regenerates the data sheets of the spreadsheet. |
 | `odscalc.py` | A small formula evaluator. It checks that every generated formula matches its stored value without opening LibreOffice. |
 | `odsdump.py` | Prints any sheet's cells and formulas. |
-| `optimize.py` | Finds the best loadout for a mech. |
+| `optimize.py` | Finds the best loadout for a mech: the search and its command line. |
+| `loadout.py` | Weapon metrics, the heat model and hardpoint fitting shared by the optimiser and its goals. |
+| `heatsinks.py` | Heat-sink types, engine and per-location placement, and the heat-sink mixes worth trying. |
+| `goals.py` | The optimisation goals (`alpha`, `dps`, `pareto`); a new goal is one subclass of `Goal` added to `GOALS`. |
 | `verify_build.py` | Enters a build in the rebuilt MechBuilder sheet in memory and prints the sheet's results. |
 | `sarna/html2md.py` | Converts the Sarna pages' tables to Markdown. |
 

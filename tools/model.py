@@ -128,7 +128,10 @@ QUIRK_FIELDS = {'DamagePercentage_Quirk_C': 'dmg', 'HeatGeneratedPercentage_Quir
                 'SpeedPercentage_Quirk_C': 'speed', 'DurationPercentage_Quirk_C': 'dur'}
 
 
-def weapons():
+def weapons(tier=1):
+    """One record per player weapon. Inner Sphere weapons use tier `tier`: 1 is the base asset with no
+    brand quirks; 0 and 2-5 use the `<Key>_Lvl<tier>` asset with its QuirkSet applied (falling back to
+    tier 1 when a weapon has no such asset). Clan weapons exist only at tier 6, with their quirks."""
     st = slot_types()
     ammo = {}
     for objs in jl('ammo.json').values():
@@ -138,7 +141,9 @@ def weapons():
         ammo.setdefault(tag, per_ton)
         ammo[tag] = max(ammo[tag], per_ton)
     out, unknown_quirks = [], collections.Counter()
-    for path, objs in sorted(jl('weapons.json').items()):
+    all_weapons = jl('weapons.json')
+    by_stem = {path.split('/')[-1].lower(): objs for path, objs in all_weapons.items()}
+    for path, objs in sorted(all_weapons.items()):
         e = first(objs, 'WeaponDataAsset')
         cls = e['_class'].replace('MW', '').replace('WeaponDataAsset', '')
         key = (e.get('Stats') or {}).get('KeyName')
@@ -148,6 +153,12 @@ def weapons():
         slot = st.get((asset_name(e.get('WeaponSlotTypeAssetId')) or '').lower())
         if not slot or slot['type'] not in ('Energy', 'Ballistic', 'Missile'):
             continue  # turret / vehicle weapons without a mech slot
+        techbase = (e.get('TechBase') or {}).get('TagName', '').split('.')[-1]
+        got_tier = 6 if techbase == 'Clan' else 1
+        if techbase != 'Clan' and tier != 1:
+            variant = by_stem.get(f'{key}_lvl{tier}'.lower())
+            if variant:
+                e = first(variant, 'WeaponDataAsset'); got_tier = tier
         q = collections.defaultdict(float)
         for item in (e.get('QuirkSet') or {}).get('QuirkList', []):
             f = QUIRK_FIELDS.get(item['Quirk'])
@@ -155,12 +166,12 @@ def weapons():
             elif not item['Quirk'].startswith('CBill'): unknown_quirks[item['Quirk']] += 1
         sd = e['StatsData']
         rng = sd.get('Range') or sd.get('Ranges') or {}
-        w = {'name': key, 'kind': cls, 'type': slot['type'], 'size': slot['size'],
+        w = {'name': key, 'kind': cls, 'type': slot['type'], 'size': slot['size'], 'tier': got_tier,
              'tons': e.get('Tonnage', 0), 'cbill': (sd.get('CBillBaseValueBigInt') or {}).get('Value', 0),
              'cooldown': sd.get('Cooldown', 0) * (1 + q['cd']),
              'maxrange': rng.get('MaxRange', 0) * (1 + q['range']) / 100,
              'optrange': rng.get('OptimalRange', 0) * (1 + q['range']) / 100,
-             'techbase': (e.get('TechBase') or {}).get('TagName', '').split('.')[-1],
+             'techbase': techbase,
              'source': source_of(path), 'display': e.get('Name', key),
              'quirks': ', '.join(f'{k}{v:+.0%}' for k, v in sorted(q.items()) if v)}
         tag = (sd.get('AmmoType') or {}).get('TagName')
