@@ -5,8 +5,10 @@ the pure-Python model (search.Optimiser), so every backend reports through the s
 numbers; the notes are lines for the user (e.g. solver statistics).
 
   python  the dynamic programme in search.py: standard library only, every goal.
-  cbc     mixed-integer programming with COIN-OR Cbc through cylp (milp.py, milp_cylp.py): goals alpha
-          and dps; needs the conda environment in environment.yml.
+  cbc     mixed-integer programming (milp.py) with COIN-OR Cbc through cylp: goals alpha and dps;
+          needs the conda environment in environment.yml.
+  highs   the same formulation with HiGHS through scipy.optimize.milp (same environment).
+  cbc-cli the same formulation with the cbc program, given an MPS file (standard library; cbc on PATH).
 
 To add a backend, subclass Backend and register a factory in BACKENDS (with a line in HELP). A backend
 that needs extra packages imports them in its own module, which BACKENDS loads only when that backend
@@ -52,22 +54,21 @@ class PythonBackend(Backend):
 
 def _lazy(module, cls, *args):
     def make():
-        try:
-            mod = importlib.import_module(module)
-        except ImportError as e:
-            raise BackendUnavailable(f'{e}; this solver needs the conda environment in environment.yml '
-                                     f'(conda activate mw5-stats)') from e
-        return getattr(mod, cls)(*args)
+        return getattr(importlib.import_module(module), cls)(*args)
     return make
 
 
 BACKENDS = {
     'python': PythonBackend,
     'cbc': _lazy('milp', 'MilpBackend', 'cbc'),
+    'highs': _lazy('milp', 'MilpBackend', 'highs'),
+    'cbc-cli': _lazy('milp', 'MilpBackend', 'cbc-cli'),
 }
 HELP = {
     'python': 'dynamic programme in pure Python (default; every goal)',
     'cbc': 'mixed-integer programming with COIN-OR Cbc via cylp (goals alpha and dps; needs mw5-stats)',
+    'highs': 'the same with HiGHS via scipy (needs mw5-stats)',
+    'cbc-cli': 'the same with the cbc program via an MPS file (needs cbc on PATH)',
 }
 
 

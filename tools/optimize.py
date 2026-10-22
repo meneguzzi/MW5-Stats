@@ -66,8 +66,8 @@ def report(mech, r, goal, hs_types, free, show_slots, show_traits, i):
           f'HPS {r.build.hps:.2f};  time to overheat {"∞" if math.isinf(d) else f"{d:.1f} s"}\n')
 
 
-def main():
-    T = upgrades.load()
+def parser(T):
+    """The command-line parser (also used by bench_milp.py to describe its cases)."""
     ap = argparse.ArgumentParser(
         description=__doc__.split('\n')[0], formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog='goals:\n' + '\n'.join(f'  {g.name:10} {g.help}' for g in GOALS.values()) + '\n\n'
@@ -90,8 +90,13 @@ def main():
     ap.add_argument('--traits', nargs='?', const='auto', default=None, metavar='UPGRADES',
                     help='mech upgrades: bare --traits lets the optimiser choose them; a comma list of '
                          'mnemonics (below) fixes them; add ",auto" to fix some and let it choose the rest')
-    a = ap.parse_args()
-    M = model.mechs(); W, _ = model.weapons(a.tier)
+    return ap
+
+
+def make_problem(a, T, M=None):
+    """(backend.Problem, weapons of the chosen tier, excluded names) for parsed options a; exits on
+    invalid options. M: model.mechs(), passed in to avoid reloading it."""
+    M = M or model.mechs(); W, _ = model.weapons(a.tier)
     mech = next((m for m in M if a.mech in (m['key'], m['name'])), None)
     if not mech:
         sys.exit(f'unknown mech {a.mech}')
@@ -112,6 +117,14 @@ def main():
         sys.exit(f'unknown heat sink type {e}; use single, double, clan-double, mixed or chassis')
     goal = GOALS[a.goal]
     problem = backend.Problem(mech, pool, goal, hs_types, a.armor, a.ammo_minutes, not a.no_slots, T, fixed, auto, a.top)
+    return problem, W, excl
+
+
+def main():
+    T = upgrades.load()
+    a = parser(T).parse_args()
+    problem, W, excl = make_problem(a, T)
+    mech, goal, hs_types, fixed, auto = problem.mech, problem.goal, problem.hs_types, problem.fixed, problem.auto
     try:
         solver = backend.get(a.solver)
         why = solver.unsupported(problem)

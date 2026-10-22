@@ -1,7 +1,13 @@
 """Mixed-integer programming backend: the loadout problem as a solver-neutral linear model.
 
-LinearModel collects variables and constraints; an adapter module solves it (ADAPTERS: 'cbc' ->
-milp_cylp, COIN-OR Cbc through cylp). Another MILP solver only needs an adapter with the same `solve`.
+LinearModel collects variables and constraints; an adapter module solves it (ADAPTERS):
+  cbc      milp_cylp     COIN-OR Cbc through cylp (mw5-stats environment);
+  highs    milp_scipy    HiGHS through scipy.optimize.milp (mw5-stats environment);
+  cbc-cli  milp_cbc_cli  the cbc program, given the model as an MPS file (standard library; cbc on PATH).
+Another MILP solver only needs an adapter module with
+    solve(model, objective, maximize=True, timing=None) -> (values, objective value) | None,
+which adds the seconds it spends to timing['build'] (preparing the solver's input), timing['solve']
+and timing['read'] (reading the answer back) when timing is given.
 Every build the solver returns is re-scored by the Python model (search.Optimiser.refit), and a build
 that scores lower than the solver predicted raises an error, so a modelling mistake cannot pass silently.
 
@@ -42,7 +48,12 @@ from heatsinks import HS
 import model
 
 INF = math.inf
-ADAPTERS = {'cbc': 'milp_cylp'}
+_ENV = 'needs the conda environment in environment.yml (conda activate mw5-stats)'
+ADAPTERS = {
+    'cbc': ('milp_cylp', _ENV),
+    'highs': ('milp_scipy', _ENV),
+    'cbc-cli': ('milp_cbc_cli', 'needs the cbc program on PATH (e.g. brew install cbc)'),
+}
 ALPHA_EPS = 1e-4     # alpha goal: volley heat must stay this far below capacity (the model says <)
 TOL = 1e-6           # dps goal: an improvement must exceed this
 TIE = 1e-4           # alpha goal: objective penalty per upgrade slot, to break ties
@@ -64,6 +75,14 @@ class LinearModel:
 
     def add(self, expr, lo=-INF, hi=INF):
         self.rows.append(({v: c for v, c in expr.items() if c}, lo, hi))
+
+    def coo(self):
+        """The constraint matrix as (values, row indices, column indices)."""
+        data, ri, ci = [], [], []
+        for r, (coefs, _, _) in enumerate(self.rows):
+            for v, c in coefs.items():
+                data.append(c); ri.append(r); ci.append(v)
+        return data, ri, ci
 
     def copy(self):
         m = LinearModel()
@@ -209,12 +228,14 @@ class Formulation:
 class MilpBackend(Backend):
     def __init__(self, solver):
         self.name = solver
+        module, hint = ADAPTERS[solver]
         try:
-            self.adapter = importlib.import_module(ADAPTERS[solver])
+            self.adapter = importlib.import_module(module)
         except ImportError as e:
-            raise BackendUnavailable(f'{e}; this solver needs the conda environment in environment.yml '
-                                     f'(conda activate mw5-stats)') from e
+            raise BackendUnavailable(f'{e}; this solver {hint}') from e
         self.solves = 0
+        self.timing = collections.Counter()   # seconds in the adapter: build, solve, read
+        self.stats = {}
 
     def unsupported(self, p):
         if p.goal.name not in ('alpha', 'dps'):
@@ -223,7 +244,7 @@ class MilpBackend(Backend):
 
     def solve(self, m, objective):
         self.solves += 1
-        return self.adapter.solve(m, objective, maximize=True)
+        return self.adapter.solve(m, objective, maximize=True, timing=self.timing)
 
     def run(self, p):
         t0 = time.time()
@@ -233,8 +254,15 @@ class MilpBackend(Backend):
             K += upgrades.relevant(p.traits, p.fixed, {w['tag'] for w in p.pool}, False)
         f = Formulation(opt, p, K)
         best = self.alpha(opt, f) if p.goal.name == 'alpha' else self.dps(opt, f)
-        notes = [f'{self.solves} MILPs, {len(f.m.names)} variables, {len(f.m.rows)} constraints, '
-                 f'{time.time() - t0:.1f} s; lists only the optimum (--top ignored)']
+        total = time.time() - t0
+        tm = self.timing
+        self.stats = {'milps': self.solves, 'variables': len(f.m.names), 'constraints': len(f.m.rows),
+                      'total': total, 'build': tm['build'], 'solve': tm['solve'], 'read': tm['read'],
+                      'python': total - tm['build'] - tm['solve'] - tm['read'],
+                      'objective': best.scores[0] if best else None}
+        notes = [f"{self.solves} MILPs, {len(f.m.names)} variables, {len(f.m.rows)} constraints, {total:.1f} s "
+                 f"(solver input {tm['build']:.1f} s, solving {tm['solve']:.1f} s, reading {tm['read']:.1f} s, "
+                 f"formulation and re-scoring {self.stats['python']:.1f} s); lists only the optimum (--top ignored)"]
         return ([best] if best else []), notes
 
     def rescore(self, opt, f, x, predicted):
