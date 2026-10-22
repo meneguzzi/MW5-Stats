@@ -19,8 +19,10 @@ from loadout import EMPTY, weapon_metrics, fits, hardpoint_slots, free_tonnage, 
 from heatsinks import heatsink_options
 from goals import Env, nondominated
 
+# ammo_extra ({weapon name: tons}) and armor_tons are set by fill.complete; tons and ammo_slots include
+# the extra ammunition.
 Result = collections.namedtuple('Result', 'scores build hs_counts cool cap tons ammo_slots hs_tons hs_slots '
-                                          'placement traits armor hp')
+                                          'placement traits armor hp ammo_extra armor_tons', defaults=(None, None))
 ROUNDS = 4              # --traits auto: rounds of weapon search and upgrade choice
 REFIT_TOP = 10          # --traits auto: weapon fits per round whose upgrades are chosen (spread along a frontier)
 SEARCHES_PER_ROUND = 3  # --traits auto: new upgrade sets searched with every weapon per round

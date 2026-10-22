@@ -33,6 +33,10 @@ The remaining heat sinks must fit whole inside one location, so a double needs 3
 We assume that items within a location can be rearranged, so a location's free slots are contiguous.
 Slots rather than tonnage often limit doubles: with IS doubles only, the MAD-4A fits 2 in its engine and 11 in its torsos and arms, which leaves the single free slots in its head, centre torso and legs unusable.
 
+Once a build is chosen, the optimiser uses its spare tonnage: by default first for heat sinks that raise sustained DPS, then for extra ammunition for the weapons with the fewest minutes of fire, then for armor up to the maximum.
+`--fill` changes that order, e.g. `--fill armor,heatsinks,ammo`, or turns it off with `--fill none`; the build's weapons and its score never change.
+The goals ending in `+hp` skip this step, since their armor is part of what they optimise.
+
 The *alpha strike* is the damage of firing every weapon once, and the optimiser only accepts volleys whose heat stays below the mech's heat capacity.
 *Sustained DPS* is the all-out DPS multiplied by the fraction of time the mech can fire when it shoots until it reaches its heat capacity and then waits to cool down completely.
 A build is *heat-neutral* when its heat per second does not exceed its cooling, so it can fire indefinitely and its sustained DPS equals its all-out DPS.

@@ -52,6 +52,7 @@ class Goal:
     objectives = ()   # names of the values returned by score, all maximised
     dims = ()         # (Build field, +1|-1) used to prune partial builds
     uses_hp = False   # whether score reads env.hp (armor and structure upgrades matter)
+    fill = True       # whether spare tonnage is used afterwards (fill.py, --fill) on the chosen builds
 
     def score(self, b, env):
         raise NotImplementedError
@@ -108,6 +109,7 @@ class WithHP(Goal):
     (up to the maximum) and the armor and structure upgrades. Lists the Pareto frontier."""
 
     uses_hp = True
+    fill = False      # protection is an objective: spare tonnage already goes to armor, and must stay there
 
     def __init__(self, base):
         self.base = base

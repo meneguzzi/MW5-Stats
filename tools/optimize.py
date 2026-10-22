@@ -43,9 +43,11 @@ from loadout import time_to_overheat, free_tonnage
 from heatsinks import HS_NAME, LOC_ABBR, heatsink_types, layout
 from goals import GOALS
 import backend
+import fill as filling
+from search import Optimiser
 
 
-def report(mech, r, goal, hs_types, free, show_slots, show_traits, i):
+def report(mech, r, goal, hs_types, free, show_slots, show_traits, i, opt=None):
     groups = collections.Counter(r.build.names)
     wl = ', '.join(f'{c}x {n} [{t} {s}]' for (t, s, n), c in sorted(groups.items()))
     head = ', '.join(f'{name} {v:.2f}' for name, v in zip(goal.objectives, r.scores))
@@ -57,7 +59,19 @@ def report(mech, r, goal, hs_types, free, show_slots, show_traits, i):
         print(f'     upgrades   {r.traits} [{r.traits.slots}/{mech["traitslots"]} slots]')
     if show_slots:
         print(f'     placement  {layout(mech, list(hs_types), r.hs_counts, r.placement, r.ammo_slots)}')
-    if goal.uses_hp or show_traits:
+    if opt is not None and r.ammo_extra is not None:
+        ammo = filling.ammo_weapons(opt, r)
+        if ammo:
+            print('     ammo       ' + ', '.join(
+                f"{n} {c * met['ammo'] + r.ammo_extra.get(n, 0):g} t"
+                f"{f' (+{r.ammo_extra[n]:g})' if r.ammo_extra.get(n) else ''} = "
+                f"{filling.minutes(c, met, w, c * met['ammo'] + r.ammo_extra.get(n, 0)):.1f} min"
+                for n, (c, met, w) in sorted(ammo.items())))
+        spare = free - r.tons - r.hs_tons - (r.armor_tons or 0)
+        print(f"     armor {r.armor:.0f}/{sum(mech['maxarmor'].values()):.0f} pts"
+              f"{f' (+{r.armor_tons:.2f} t)' if r.armor_tons else ''};  unused {max(0.0, spare):.2f} t, "
+              f"{opt.max_slots - r.ammo_slots - r.hs_slots if not opt.max_slots > 10 ** 5 else 'all'} slots")
+    elif goal.uses_hp or show_traits:
         top = sum(mech['maxarmor'].values())
         print(f'     armor {r.armor:.0f}/{top:.0f} pts, structure {sum(mech["structurepts"].values()):.0f} pts'
               f' -> armor+structure {r.hp:.0f} after upgrades')
@@ -87,6 +101,9 @@ def parser(T):
                     help='mixed | chassis | single | double | clan-double | comma list, e.g. single,double')
     ap.add_argument('--solver', default='python', choices=list(backend.BACKENDS),
                     help='; '.join(f'{k}: {v}' for k, v in backend.HELP.items()))
+    ap.add_argument('--fill', default='heatsinks,ammo,armor',
+                    help="how spare tonnage is used once the goal is met (not for +hp goals), in order: comma list of "
+                         "heatsinks (most sustained DPS), ammo (more minutes of fire), armor (up to max), or none")
     ap.add_argument('--traits', nargs='?', const='auto', default=None, metavar='UPGRADES',
                     help='mech upgrades: bare --traits lets the optimiser choose them; a comma list of '
                          'mnemonics (below) fixes them; add ",auto" to fix some and let it choose the rest')
@@ -147,12 +164,21 @@ def main():
           + (f' (tier 1 for {fallback})' if fallback else '') + f', ammo for {a.ammo_minutes:g} min, '
           f'min range {a.min_range:g} m' + (f', excluding {sorted(excl)}' if excl else '') + f'; upgrades: {up}; '
           f'solver: {a.solver}\n')
+    try:
+        steps = filling.parse(a.fill)
+    except ValueError as e:
+        sys.exit(str(e))
+    opt = None
+    if goal.fill and steps:
+        opt = Optimiser(mech, problem.pool, goal, hs_types, a.armor, a.ammo_minutes, not a.no_slots)
+        chosen = [filling.complete(opt, r, steps) for r in chosen]
+        notes.append(f"spare tonnage used for {', '.join(steps)}, in that order (--fill)")
     for n in notes:
         print(f'{a.solver}: {n}')
     if notes:
         print()
     for i, r in enumerate(chosen, 1):
-        report(mech, r, goal, hs_types, free, not a.no_slots, bool(a.traits), i)
+        report(mech, r, goal, hs_types, free, not a.no_slots, bool(a.traits), i, opt)
 
 
 if __name__ == '__main__':
