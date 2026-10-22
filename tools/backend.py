@@ -1,0 +1,76 @@
+"""Optimisation backends: interchangeable solvers behind one interface.
+
+A backend takes a Problem and returns (results, notes). The results are search.Result records scored by
+the pure-Python model (search.Optimiser), so every backend reports through the same code and the same
+numbers; the notes are lines for the user (e.g. solver statistics).
+
+  python  the dynamic programme in search.py: standard library only, every goal.
+  cbc     mixed-integer programming with COIN-OR Cbc through cylp (milp.py, milp_cylp.py): goals alpha
+          and dps; needs the conda environment in environment.yml.
+
+To add a backend, subclass Backend and register a factory in BACKENDS (with a line in HELP). A backend
+that needs extra packages imports them in its own module, which BACKENDS loads only when that backend
+is chosen, so the other backends keep working without those packages.
+"""
+import collections
+import importlib
+
+# traits: every upgrade (traits.load()); fixed: the upgrades the user fixed; auto: whether the backend
+# chooses further upgrades within the mech's upgrade slots.
+Problem = collections.namedtuple('Problem', 'mech pool goal hs_types armor_frac ammo_minutes use_slots '
+                                            'traits fixed auto top')
+
+
+class BackendUnavailable(Exception):
+    """The backend cannot run here (missing packages) or cannot solve this problem."""
+
+
+class Backend:
+    name = ''
+
+    def unsupported(self, problem):
+        """None when this backend can solve the problem, else the reason it cannot."""
+        return None
+
+    def run(self, problem):
+        """(results, notes) for the problem."""
+        raise NotImplementedError
+
+
+class PythonBackend(Backend):
+    name = 'python'
+
+    def run(self, p):
+        from search import Optimiser
+        opt = Optimiser(p.mech, p.pool, p.goal, p.hs_types, p.armor_frac, p.ammo_minutes, p.use_slots)
+        results = opt.run(p.traits, p.fixed, p.auto, p.top)
+        notes = []
+        if opt.stats:
+            notes.append('upgrade sets chosen by ' + ', '.join(f'{k} search ({n} fits)' for k, n in opt.stats.items()))
+        return results, notes
+
+
+def _lazy(module, cls, *args):
+    def make():
+        try:
+            mod = importlib.import_module(module)
+        except ImportError as e:
+            raise BackendUnavailable(f'{e}; this solver needs the conda environment in environment.yml '
+                                     f'(conda activate mw5-stats)') from e
+        return getattr(mod, cls)(*args)
+    return make
+
+
+BACKENDS = {
+    'python': PythonBackend,
+    'cbc': _lazy('milp', 'MilpBackend', 'cbc'),
+}
+HELP = {
+    'python': 'dynamic programme in pure Python (default; every goal)',
+    'cbc': 'mixed-integer programming with COIN-OR Cbc via cylp (goals alpha and dps; needs mw5-stats)',
+}
+
+
+def get(name):
+    """The backend called name, ready to run (raises BackendUnavailable)."""
+    return BACKENDS[name]()

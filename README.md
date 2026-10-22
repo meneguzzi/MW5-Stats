@@ -77,7 +77,13 @@ On the `lp-solver` branch we are investigating integer-programming solvers for t
 ```sh
 conda env create -f environment.yml
 conda activate mw5-stats
+python -I tools/optimize.py MAD-4A --goal dps --min-range 300 --traits --solver cbc
 ```
+
+The `--solver` option chooses the solver, and every solver reports through the same model, so their results can be compared directly.
+The default, `python`, needs nothing beyond the standard library and supports every goal.
+`cbc` formulates the problem as a mixed-integer programme for COIN-OR Cbc (through cylp) and proves its build optimal; it supports the `alpha` and `dps` goals, with or without upgrades, and lists only the optimum.
+On the MAD-4A and AS7-K both solvers find the same values; `cbc` is faster for alpha and slower for sustained DPS with upgrades (44 to 88 s against 12 to 15 s).
 
 ## Rebuilding from the game files
 
