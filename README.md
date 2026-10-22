@@ -79,8 +79,7 @@ The scripts open this file read-only.
 PAK=".../MechWarrior 5 Mercenaries/MW5Mercs/Content/Paks/MW5Mercs-WindowsNoEditor.pak"
 OUT=/path/to/scratch/MW5-pak          # extracted assets, about 30 MB of data
 
-python3 -I tools/pak.py extract "$PAK" "$OUT" \
-  '(_MDA|_Loadout|_AmmoEquipment|_HPS|(?i:slottype[^/]*)|(?i:[A-Za-z0-9_]*weaponstats)|Objects/Weapons/[^/]+/[^/]+|Objects/Mechs/_common/Config/(MechStats|MechHealthStats)|Objects/Mechs/_common/(Equipment/)?[A-Za-z]*(Armor|Structure)|Objects/Mechs/_common/Mech_StringTable)\.(uasset|uexp)$'
+python3 -I tools/pak.py extract "$PAK" "$OUT"   # the files gamedata/ is built from
 python3 -I tools/dump_gamedata.py "$OUT"   # -> gamedata/*.json
 python3 -I tools/model.py                  # -> gamedata/model.json (prints a summary)
 python3 -I tools/rebuild_builder.py        # -> MW5 Mech Builder (rebuilt).ods
@@ -89,9 +88,9 @@ python3 -I tools/odscalc.py "MW5 Mech Builder (rebuilt).ods" check WeaponStatsSu
 
 | Script | Purpose |
 |---|---|
-| `pak.py` | Lists the files in a pak and extracts those matching a pattern. |
+| `pak.py` | Lists the files in a pak and extracts those matching a pattern; by default, the files `dump_gamedata.py` needs. |
 | `uasset.py` | Decodes one cooked asset (`.uasset` + `.uexp`, tagged properties) to JSON. |
-| `dump_gamedata.py` | Decodes the extracted assets into the grouped JSON files in `gamedata/`. |
+| `dump_gamedata.py` | Decodes the extracted assets into the grouped JSON files in `gamedata/`; it also defines which pak files to extract (`EXTRACT`). |
 | `model.py` | Flattens them into one record per mech and per weapon: hardpoints by type and size, armor, heat, and weapon cycle times. |
 | `rebuild_builder.py` | Regenerates the data sheets of the spreadsheet. |
 | `odscalc.py` | A small formula evaluator. It checks that every generated formula matches its stored value without opening LibreOffice. |

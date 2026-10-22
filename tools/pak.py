@@ -1,7 +1,8 @@
 """Minimal read-only reader for UE4 pak v11 (unencrypted, uncompressed entries).
 
   pak.py list PAK [regex]            -> path, size
-  pak.py extract PAK OUTDIR regex    -> writes matching files under OUTDIR
+  pak.py extract PAK OUTDIR [regex]  -> writes matching files under OUTDIR
+                                        (default regex: dump_gamedata.EXTRACT, the files gamedata/ is built from)
 The pak is only ever opened with mode 'rb'.
 """
 import sys, os, re, struct, io
@@ -80,7 +81,13 @@ if __name__ == '__main__':
             except ValueError as e: sz = str(e)
             print(p, sz)
     elif cmd == 'extract':
-        out, rx = sys.argv[3], re.compile(sys.argv[4])
+        out = sys.argv[3]
+        if len(sys.argv) > 4:
+            rx = re.compile(sys.argv[4])
+        else:
+            sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+            from dump_gamedata import EXTRACT
+            rx = re.compile(EXTRACT)
         n = 0
         for p, eo in files:
             if not rx.search(p): continue
