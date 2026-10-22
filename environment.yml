@@ -1,0 +1,20 @@
+# Optional environment for the solver-based optimiser (branch lp-solver).
+# The tools in tools/ still run on the plain Python standard library without it.
+#
+#   conda env create -f environment.yml
+#   conda activate mw5-stats
+#
+# cylp and OR-Tools come from PyPI: conda-forge's cylp stops at 0.92.3 (Python 3.9, no osx-arm64 build)
+# and conda-forge has no OR-Tools for osx-arm64. Python 3.13, because PyPI has no 3.15 builds of either.
+name: mw5-stats
+channels:
+  - conda-forge
+dependencies:
+  - python=3.13
+  - numpy
+  - scipy
+  - odfpy         # read and write .ods files without LibreOffice
+  - pip
+  - pip:
+      - cylp==0.94.0          # COIN-OR Clp/Cbc (LP and MILP)
+      - ortools==9.15.6755    # CP-SAT, to compare against: handles integer products and divisions directly

@@ -69,6 +69,16 @@ However, the optimiser differs from the sheet in three ways: it mixes single and
 | `sarna/` | Local Markdown copies of the Sarna.net BattleMechs and Equipment tables, used for cross-checking. |
 | `sarna-pages.md` | Links to the Sarna pages. |
 
+## Optional solver environment
+
+The tools need only the Python standard library.
+On the `lp-solver` branch we are investigating integer-programming solvers for the optimiser, and `environment.yml` defines a conda environment with them:
+
+```sh
+conda env create -f environment.yml
+conda activate mw5-stats
+```
+
 ## Rebuilding from the game files
 
 The rebuild requires Python 3 (standard library only) and an installed copy of the game.
