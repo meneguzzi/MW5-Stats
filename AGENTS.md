@@ -71,6 +71,7 @@ The tests compare the dynamic programme with brute force on made-up mechs, and t
 For a change to the model or a solver, also run the cases in `tools/bench_milp.py --cases all` (or the examples in the README) before and after the change, and report which results moved and why.
 For a change to the data extraction, generate a fresh data folder with `mw5-data --data SCRATCH`, compare it with the previous one, and report the game version, that is, the date of the pak file, which `mw5-data` writes to `source.json`.
 GitHub Actions runs the unit tests on Python 3.9, 3.11 and 3.13 for every push and pull request.
+When a commit changes no code, such as one that only edits documentation, the issue forms or `.gitignore`, add `[skip ci]` to its commit message, so that GitHub Actions does not run the tests for it.
 
 ## Contributing
 
