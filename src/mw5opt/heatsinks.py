@@ -1,9 +1,9 @@
-"""Heat sinks: types, engine and per-location placement, and the mixes worth trying.
+"""Heat sinks: types, engine and per-location placement, and the mixes the search tries.
 
 Single = +0.1 cooling, +1 capacity, 1 slot; IS double = +0.2, +2, 3 slots; Clan double = +0.2, +2, 2 slots;
 1 t each. Heat sinks first fill the engine heat-sink slots (one heat sink of any type per slot); the rest
 must fit whole inside one location's general slots, while singles and ammo bins take any slot left.
-Items within a location are assumed rearrangeable, so a location's free slots are contiguous.
+We assume that the player can rearrange the items within a location, so its free slots are contiguous.
 """
 import collections
 
@@ -30,7 +30,7 @@ LOC_ABBR = {'Head': 'H', 'CenterTorso': 'CT', 'LeftTorso': 'LT', 'RightTorso': '
 def place_heatsinks(types, counts, mech, use_slots):
     """Put heat sinks in engine slots first (largest first, one heat sink per slot), then pack the
     multi-slot ones whole into single locations. Returns (engine, per-location, general slots used)
-    or None when they cannot be placed. Single-slot items (singles, ammo bins) fit any free slot, so
+    or None when they do not fit. Single-slot items (singles, ammo bins) fit any free slot, so
     they only need the remaining total."""
     if not use_slots:
         return {}, {}, 0

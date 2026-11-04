@@ -7,16 +7,16 @@ effects are:
   * heat capacity and cooling percentages, applied to the mech's total (base plus heat sinks);
   * Reduced Heat Spikes, modelled as a heat quirk on every weapon;
   * armor and structure percentages, applied to the mounted armor and structure points.
-Movement, jump-jet, sensor, lock and missile-spread upgrades can be listed (they take slots) but have no
-effect in the model. Each upgrade is taken at most once; level I and II of one family can be combined
-(EXCLUSIVE_LEVELS = False, confirmed by the user).
+The user can list movement, jump-jet, sensor, lock and missile-spread upgrades (they take slots), but they
+have no effect in the model. A build takes each upgrade at most once, and may combine level I and II of
+one family (EXCLUSIVE_LEVELS = False; the game allows it).
 The stacking rules above are assumptions: the game data does not say whether percentages add or compound.
 """
 import collections, json, os, re
 
 from . import datadir
 
-EXCLUSIVE_LEVELS = False  # a mech can carry level I and level II of the same upgrade (confirmed by the user)
+EXCLUSIVE_LEVELS = False  # a mech can fit level I and level II of the same upgrade (the game allows it)
 
 # family (asset stem without _Trait<n>) -> mnemonic stem
 FAMILY = {

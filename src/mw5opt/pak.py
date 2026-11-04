@@ -72,17 +72,20 @@ def read_file(f, enc, eo):
 
 def extract(pak, out, pattern=None):
     """Copy the pak entries matching `pattern` (default: extract.EXTRACT, the files the optimiser needs)
-    under the folder `out`; returns how many were written. The pak is only read."""
+    under the folder `out`, and return how many it wrote. It only reads the pak."""
     if pattern is None:
         from .extract import EXTRACT as pattern
     rx = re.compile(pattern)
     f, enc, files = open_index(pak)
+    root = os.path.realpath(out)
     n = 0
     with f:
         for p, eo in files:
             if not rx.search(p):
                 continue
-            dst = os.path.join(out, p.replace('../../../', ''))
+            dst = os.path.realpath(os.path.join(root, p.replace('../../../', '')))
+            if os.path.commonpath([root, dst]) != root:     # a crafted entry name must not escape `out`
+                raise ValueError(f'pak entry {p!r} would be written outside {out}')
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             with open(dst, 'wb') as o:
                 o.write(read_file(f, enc, eo))

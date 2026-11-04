@@ -1,7 +1,7 @@
 """Convert headings and tables of a MediaWiki-rendered HTML page to Markdown.
 
 Usage: html2md.py in.html out.md "Title" source_url
-Handles rowspan/colspan by repeating cell text; nested tables are flattened into the parent cell.
+Handles rowspan/colspan by repeating cell text; it flattens nested tables into the parent cell.
 """
 import sys, re, html
 from html.parser import HTMLParser
@@ -110,7 +110,7 @@ def table_md(rows):
     is_title = lambda r: w > 1 and len({t for t, _ in r}) == 1 and len(r) == w
     is_hdr = lambda r: all(th for _, th in r) and not is_title(r)
     # Split into segments at title rows (one colspan cell naming the weapon);
-    # column-header rows are remembered and reused for later segments.
+    # later segments reuse the column-header rows seen before them.
     segs, cur, head = [], None, None
     for r in g:
         if is_title(r):

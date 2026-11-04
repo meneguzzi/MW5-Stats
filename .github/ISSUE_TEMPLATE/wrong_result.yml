@@ -1,0 +1,53 @@
+name: Wrong result
+description: A build, damage, heat, tonnage or slot figure that disagrees with the game.
+labels: ["model"]
+body:
+  - type: textarea
+    id: command
+    attributes:
+      label: Command
+      description: The full mw5-optimize command you ran.
+      render: sh
+    validations:
+      required: true
+
+  - type: textarea
+    id: result
+    attributes:
+      label: What mw5-optimize reports
+      description: The relevant lines of its output.
+      render: text
+    validations:
+      required: true
+
+  - type: textarea
+    id: game
+    attributes:
+      label: What the game shows
+      description: The value in the mech lab or in combat, and how you read it (a screenshot description or the in-game figures). Please do not attach game files.
+    validations:
+      required: true
+
+  - type: input
+    id: game-version
+    attributes:
+      label: Game version
+      description: "pak_modified in source.json, in the data folder mw5-data wrote; and the store (Steam, Epic, ...)."
+    validations:
+      required: true
+
+  - type: input
+    id: mw5opt-version
+    attributes:
+      label: mw5opt version
+      description: "`python -c 'import mw5opt; print(mw5opt.__version__)'`, or the commit"
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I checked the README's "How we model the numbers" section, and this is not one of the documented limitations (Ultra AC jamming, per-mech quirks, range falloff, machine-gun and flamer damage, X-pulse lasers, upgrade stacking)
+          required: true
+        - label: I regenerated the data with mw5-data after the game's last patch
+          required: false

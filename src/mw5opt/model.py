@@ -142,7 +142,7 @@ def apply_quirks(w, q):
 
 def with_quirks(w, extra):
     """Copy of weapon record w with `extra` quirks (e.g. mech upgrades) added to its own; quirks of one
-    kind add up before they are applied."""
+    kind add up before the record applies them."""
     if not any(extra.values()):
         return w
     q = dict(w['_q'])

@@ -3,13 +3,13 @@
   python -I tools/bench_milp.py [--solvers python,cbc,highs,cbc-cli] [--cases quick|slow|all]
                                 [--repeat 3] [--out FILE.md]
 
-Each case is a set of optimize.py options. For each case and solver the problem is solved --repeat times
-(a fresh backend each time) and the table reports the objective, the number of MILPs, the median and
+Each case is a set of optimize.py options. For each case and solver, the benchmark solves the problem --repeat
+times (a fresh backend each time), and the table reports the objective, the number of MILPs, the median and
 fastest wall time, and, for the MILP solvers, the median split of that time into preparing the solver's
 input, solving, reading the answer back, and the Python side (formulation and re-scoring).
-All solvers must reach the same objective on a case; a difference is flagged with '!'.
-Solvers that cannot run here (missing packages or programs) are skipped with a note.
-Run it where cylp and scipy are installed (e.g. the mw5-stats conda environment) to include cbc and highs.
+All solvers must reach the same objective on a case; the table flags a difference with '!'.
+The benchmark skips, with a note, any solver that cannot run here (missing packages or programs).
+Run it in an environment with cylp and scipy (e.g. the mw5-stats conda environment) to include cbc and highs.
 The game data comes from --data, MW5OPT_DATA or the user data folder, as for mw5-optimize.
 """
 import argparse

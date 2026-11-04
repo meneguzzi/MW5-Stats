@@ -1,7 +1,7 @@
-"""milp.LinearModel solved by the cbc program (COIN-OR Cbc), given the model as a free-format MPS file.
+"""Solves a milp.LinearModel with the cbc program (COIN-OR Cbc), passing the model as a free-format MPS file.
 
 Standard library only: needs `cbc` on PATH (e.g. brew install cbc). The files go to a temporary folder
-(tempfile, which honours TMPDIR) that is removed after each solve.
+(tempfile, which honours TMPDIR) that solve removes afterwards.
 Adapters share one interface; see milp.py's docstring.
 """
 import math

@@ -20,7 +20,8 @@ Module layout:
   goals.py      the optimisation goals (add new ones there);
   backend.py    the interchangeable solvers (--solver) and their common interface;
   search.py     the 'python' solver: a dynamic programme over hardpoints;
-  milp.py       the 'cbc' solver: a solver-neutral MILP formulation, solved by milp_cylp.py;
+  milp.py       the MILP solvers: a solver-neutral formulation that milp_cylp.py, milp_scipy.py and
+                milp_cbc_cli.py solve;
   optimize.py   this command-line interface.
 
 Model notes (see loadout.py, heatsinks.py and traits.py for details):
@@ -33,7 +34,7 @@ Model notes (see loadout.py, heatsinks.py and traits.py for details):
     bins anywhere (--no-slots ignores slots, like the sheet);
   * armor: --armor is the minimum fraction of max armor, reserved before weapons (1.0 = full armor);
     spare tonnage left by a build also goes to armor, up to the maximum;
-  * upgrades: none unless --traits is given; a list fixes them, a bare --traits (or 'auto') lets the
+  * upgrades: none without --traits; a list fixes them, a bare --traits (or 'auto') lets the
     optimiser choose them within the mech's upgrade slots.
 
 Solvers: --solver picks the backend (backend.py). 'python' is the dynamic programme in search.py and
@@ -86,7 +87,7 @@ def report(mech, r, goal, hs_types, free, show_slots, show_traits, i, opt=None):
 
 
 def parser(T):
-    """The command-line parser (also used by bench_milp.py to describe its cases). T: the upgrades, or None
+    """The command-line parser, which bench_milp.py also uses to describe its cases. T: the upgrades, or None
     when the game data is not there yet (the help then says how to generate it)."""
     table = upgrades.help_table(T) if T else 'upgrades: generate the game data with mw5-data to list them'
     ap = argparse.ArgumentParser(
@@ -110,7 +111,7 @@ def parser(T):
     ap.add_argument('--solver', default='python', choices=list(backend.BACKENDS),
                     help='; '.join(f'{k}: {v}' for k, v in backend.HELP.items()))
     ap.add_argument('--fill', default='heatsinks,ammo,armor',
-                    help="how spare tonnage is used once the goal is met (not for +hp goals), in order: comma list of "
+                    help="how to spend spare tonnage once the goal is met (not for +hp goals), in order: comma list of "
                          "heatsinks (most sustained DPS), ammo (more minutes of fire), armor (up to max), or none")
     ap.add_argument('--traits', nargs='?', const='auto', default=None, metavar='UPGRADES',
                     help='mech upgrades: bare --traits lets the optimiser choose them; a comma list of '

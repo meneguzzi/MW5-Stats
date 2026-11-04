@@ -3,7 +3,7 @@
   mw5-data [--pak PATH] [--data DIR] [--keep-extracted DIR]
 
 It finds the game's pak file (or takes --pak), copies the few thousand data assets the optimiser needs out of
-it into a temporary folder (the pak is only read), decodes them into JSON in the data folder (see datadir:
+it into a temporary folder (it only reads the pak), decodes them into JSON in the data folder (see datadir:
 --data, MW5OPT_DATA, or your user data folder), and removes the temporary folder.
 Run it again after a game patch or a new DLC. It reads the Steam and Epic releases (pak version 11, not
 encrypted); other releases may not be readable.
@@ -86,7 +86,7 @@ def generate(pak_path, out, keep=None, verbose=True):
                    'pak_modified': time.strftime('%Y-%m-%d %H:%M', time.localtime(st.st_mtime)),
                    'generated': time.strftime('%Y-%m-%d %H:%M'), 'decoding_errors': len(errors)}, f, indent=1)
     if verbose:
-        print(f'done in {time.time() - t0:.0f} s' + (f'; {len(errors)} assets could not be decoded' if errors else ''))
+        print(f'done in {time.time() - t0:.0f} s' + (f'; could not decode {len(errors)} assets' if errors else ''))
     return errors
 
 
@@ -96,7 +96,7 @@ def main(argv=None):
     ap.add_argument('--pak', help='path to MW5Mercs-WindowsNoEditor.pak (found automatically for common installs)')
     ap.add_argument('--data', help=f'data folder to write (default: $MW5OPT_DATA or {datadir.default()})')
     ap.add_argument('--keep-extracted', metavar='DIR', help='extract the assets into DIR and keep them')
-    ap.add_argument('--list-candidates', action='store_true', help='print where the pak is looked for and exit')
+    ap.add_argument('--list-candidates', action='store_true', help='print where mw5-data looks for the pak, and exit')
     a = ap.parse_args(argv)
     if a.list_candidates:
         print('\n'.join(candidates()))

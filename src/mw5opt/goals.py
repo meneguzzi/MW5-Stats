@@ -2,8 +2,8 @@
 
 A goal tells the search four things:
   * dims        the Build fields the search may prune on, as (field, +1 to maximise | -1 to minimise);
-                a partial build is dropped only when another build with the same tonnage and slots
-                is at least as good on every one of them. List every field `score` depends on;
+                the search drops a partial build only when another build with the same tonnage and
+                slots is at least as good on every one of them. List every field `score` depends on;
   * score       the objective values for a complete build in an Env (cooling, heat capacity and
                 protection), or None when the build is unacceptable (e.g. its alpha would overheat);
   * hs_key      which value to maximise when choosing heat sinks for one weapon fit (default: all
@@ -20,7 +20,7 @@ from collections import namedtuple
 
 from .loadout import sustained_dps, alpha_fireable
 
-# The setting a complete build is scored in: cooling rate, heat capacity, and protection
+# The setting in which a goal scores a complete build: cooling rate, heat capacity, and protection
 # (armor plus structure points, after upgrades).
 Env = namedtuple('Env', 'cool cap hp')
 
@@ -49,10 +49,10 @@ def nondominated(items, keyfns):
 class Goal:
     name = ''
     help = ''
-    objectives = ()   # names of the values returned by score, all maximised
+    objectives = ()   # names of the values that score returns, all maximised
     dims = ()         # (Build field, +1|-1) used to prune partial builds
     uses_hp = False   # whether score reads env.hp (armor and structure upgrades matter)
-    fill = True       # whether spare tonnage is used afterwards (fill.py, --fill) on the chosen builds
+    fill = True       # whether fill.py (--fill) then spends the spare tonnage of the chosen builds
 
     def score(self, b, env):
         raise NotImplementedError
@@ -80,7 +80,7 @@ class Alpha(Goal):
 
 class SustainedDPS(Goal):
     name = 'dps'
-    help = "max MechBuilder 'Sustained DPS' (all-out DPS x share of time spent firing)"
+    help = 'max sustained DPS (all-out DPS x share of time the mech can fire)'
     objectives = ('sustained DPS',)
     dims = (('dps', +1), ('hps', -1))
 

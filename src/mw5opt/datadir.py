@@ -1,6 +1,6 @@
 """Where the decoded game data lives.
 
-The data is generated from the player's own copy of the game (`mw5-data`) and never shipped. Its folder is,
+`mw5-data` generates the data from the player's own copy of the game, and we never ship it. Its folder is,
 in order of precedence:
   1. the folder set with `use()` (the --data option of the commands);
   2. the MW5OPT_DATA environment variable;
@@ -34,7 +34,7 @@ def get():
 
 
 def path(name):
-    """Full path of one data file, with a helpful error when the data has not been generated."""
+    """Full path of one data file; raises FileNotFoundError, saying how to generate the data, when it is missing."""
     p = os.path.join(get(), name)
     if not os.path.exists(p):
         raise FileNotFoundError(

@@ -1,7 +1,7 @@
 """The pure-Python search behind the 'python' backend: a dynamic programme over hardpoints.
 
-The state is (half tons, equipment slots); in each state the partial builds dominated on the goal's
-`dims` are dropped. Each complete build then gets the heat-sink mixes its goal keeps (by default the one
+The state is (half tons, equipment slots); in each state the search drops the partial builds
+dominated on the goal's `dims`. Each complete build then gets the heat-sink mixes its goal keeps (by default the one
 that maximises `hs_key`).
 With --traits auto the search alternates: search weapons with an upgrade set, choose the best upgrade
 sets for the best REFIT_TOP weapon fits (every set when there are at most EXHAUSTIVE_MAX, else a Pareto
@@ -19,12 +19,12 @@ from .loadout import EMPTY, weapon_metrics, fits, hardpoint_slots, free_tonnage,
 from .heatsinks import heatsink_options
 from .goals import Env, nondominated
 
-# ammo_extra ({weapon name: tons}) and armor_tons are set by fill.complete; tons and ammo_slots include
+# fill.complete sets ammo_extra ({weapon name: tons}) and armor_tons; tons and ammo_slots include
 # the extra ammunition.
 Result = collections.namedtuple('Result', 'scores build hs_counts cool cap tons ammo_slots hs_tons hs_slots '
                                           'placement traits armor hp ammo_extra armor_tons', defaults=(None, None))
 ROUNDS = 4              # --traits auto: rounds of weapon search and upgrade choice
-REFIT_TOP = 10          # --traits auto: weapon fits per round whose upgrades are chosen (spread along a frontier)
+REFIT_TOP = 10          # --traits auto: weapon fits per round for which the search chooses upgrades (spread along a frontier)
 SEARCHES_PER_ROUND = 3  # --traits auto: new upgrade sets searched with every weapon per round
 EXHAUSTIVE_MAX = 20000  # --traits auto: try every upgrade set of a weapon fit up to this many sets
 
@@ -54,7 +54,7 @@ class Optimiser:
         self.max_slots = mech['slots'] if use_slots else 10 ** 6
         self.hs_opts = heatsink_options(list(hs_types), int(self.free + 1e-9), mech, use_slots)
         self._metrics = {}
-        self.stats = collections.Counter()   # how upgrade sets were chosen: exhaustive / local search
+        self.stats = collections.Counter()   # how the search chose upgrade sets: exhaustive / local search
 
     def metrics(self, w, fx):
         """weapon_metrics of pool weapon w with the upgrade set fx (cached)."""
@@ -115,7 +115,7 @@ class Optimiser:
 
     def choose_upgrades(self, r, T, fixed, budget):
         """The best upgrade sets for the weapon fit of r, as results not beaten on every objective.
-        Every set of relevant upgrades within the budget is tried when there are at most EXHAUSTIVE_MAX
+        It tries every set of relevant upgrades within the budget when there are at most EXHAUSTIVE_MAX
         of them; otherwise a Pareto local search runs from r's set: it moves to any set one upgrade
         away (added, removed or swapped) that yields a result no kept result is at least as good as on
         every objective."""

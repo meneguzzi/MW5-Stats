@@ -4,15 +4,15 @@ Every goal with `fill = True` (the default; the +hp goals turn it off, since pro
 objectives) has its chosen builds completed here, whichever solver found them.
 The primary objective never changes: weapons and upgrades stay as they are, and heat sinks only change
 among mixes that keep the goal's score (e.g. the alpha volley stays below heat capacity).
-The steps run in the order given by --fill (default heatsinks,ammo,armor), each using what the previous
+The steps run in the order --fill gives (default heatsinks,ammo,armor), each using what the previous
 steps left:
   * heatsinks  the heat-sink mix with the highest sustained DPS (MechBuilder's formula), fewest tons and
-               slots on ties; it starts from the build's own mix, which may be swapped for any mix that fits
+               slots on ties; it starts from the build's own mix, and may swap it for any mix that fits
                the tonnage and slots then available;
   * ammo       extra half tons of ammunition, each to the ammunition-using weapon with the fewest minutes
                of continuous fire; a weapon's extra ammunition takes ceil(extra tons) slots;
   * armor      armor up to the maximum (armor points need no slots).
-Steps left out of --fill are skipped, so their tonnage stays unused.
+fill skips any step that --fill leaves out, so that step's tonnage stays unused.
 """
 import math
 
@@ -50,7 +50,7 @@ def minutes(count, met, w, tons):
 
 
 def complete(opt, r, steps):
-    """r with its spare tonnage and slots used by steps (see the module docstring)."""
+    """r after `steps` spend its spare tonnage and slots (see the module docstring)."""
     mech, fx, goal = opt.mech, r.traits, opt.goal
     kcool, kcap = 1 + fx.mech['cool'], 1 + fx.mech['cap']
     top = sum(mech['maxarmor'].values())

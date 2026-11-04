@@ -1,7 +1,7 @@
 """Optimisation backends: interchangeable solvers behind one interface.
 
-A backend takes a Problem and returns (results, notes). The results are search.Result records scored by
-the pure-Python model (search.Optimiser), so every backend reports through the same code and the same
+A backend takes a Problem and returns (results, notes). The pure-Python model (search.Optimiser) scores the
+search.Result records in the results, so every backend reports through the same code and the same
 numbers; the notes are lines for the user (e.g. solver statistics).
 
   python  the dynamic programme in search.py: standard library only, every goal.
@@ -11,8 +11,8 @@ numbers; the notes are lines for the user (e.g. solver statistics).
   cbc-cli the same formulation with the cbc program, given an MPS file (standard library; cbc on PATH).
 
 To add a backend, subclass Backend and register a factory in BACKENDS (with a line in HELP). A backend
-that needs extra packages imports them in its own module, which BACKENDS loads only when that backend
-is chosen, so the other backends keep working without those packages.
+that needs extra packages imports them in its own module, which BACKENDS loads only when the user chooses
+that backend, so the other backends keep working without those packages.
 """
 import collections
 import importlib

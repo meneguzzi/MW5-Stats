@@ -7,8 +7,8 @@ LinearModel collects variables and constraints; an adapter module solves it (ADA
 Another MILP solver only needs an adapter module with
     solve(model, objective, maximize=True, timing=None) -> (values, objective value) | None,
 which adds the seconds it spends to timing['build'] (preparing the solver's input), timing['solve']
-and timing['read'] (reading the answer back) when timing is given.
-Every build the solver returns is re-scored by the Python model (search.Optimiser.refit), and a build
+and timing['read'] (reading the answer back) when the caller passes timing.
+The Python model (search.Optimiser.refit) re-scores every build the solver returns, and a build
 that scores lower than the solver predicted raises an error, so a modelling mistake cannot pass silently.
 
 The formulation (`Formulation`), for one mech, weapon pool and set of candidate upgrades K:
@@ -16,10 +16,10 @@ The formulation (`Formulation`), for one mech, weapon pool and set of candidate 
                 upgrades (cooldown, laser duration) in force. Weapon metrics depend on S nonlinearly (cycle
                 time, ammunition), so each S is a separate column, allowed only when y[sig, S] = 1;
   * u[k]        binary: upgrade k fitted (fixed upgrades have u = 1), within the mech's upgrade slots;
-  * y[sig, S]   binary: exactly the upgrades S of w's cycling upgrades are fitted;
+  * y[sig, S]   binary: the build fits exactly the upgrades S of w's cycling upgrades;
   * damage and heat upgrades scale a weapon's damage or heat linearly (they add to its tier quirk), so
     DPS = DPS0 + sum_k a_k * u_k * B_k, with B_k the base DPS of the weapons k covers divided by
-    (1 + tier quirk); each u_k * B_k is linearised exactly (binary times bounded continuous);
+    (1 + tier quirk); an exact linearisation replaces each u_k * B_k (binary times bounded continuous);
   * heat sinks: integer counts per type, placed in engine slots and whole in locations (as
     heatsinks.place_heatsinks), sharing tonnage and general slots with weapons and ammunition.
 
@@ -31,7 +31,7 @@ Goals:
     cap are constants, and some build has S > lam exactly when
         max t  s.t.  t <= D - lam,  t <= D - lam (cap H - 3 C) / (C (cap - 3))
     is positive. Starting from lam = 0, every positive answer is a better build: lam rises to its score
-    and the same configuration is solved again; a configuration is done when the answer is <= 0
+    and the solver solves the same configuration again, until the answer is <= 0
     (Dinkelbach's method with the incumbent carried across configurations).
 """
 import collections
@@ -304,7 +304,7 @@ class MilpBackend(Backend):
         heat-capacity and cooling upgrades of one combination fixed, C = a0 + a1 q and cap = b0 + b1 q,
         and S > lam exactly when t > 0 at the optimum of
             max t  s.t.  t <= D - lam,  K0 t <= k(q) D - lam (cap H - 3 C),  k(q) = C (cap - 3) > 0,
-        for any constant K0 > 0. The products q D, q^2 D and q H are linearised exactly through q's bits."""
+        for any constant K0 > 0. Exact linearisations through q's bits replace the products q D, q^2 D and q H."""
         m, mech, p = f.m, f.p.mech, f.p
         assert all(abs(c - 0.1 * ca) < 1e-12 for c, ca, _ in HS.values()), 'cooling must be 0.1 x capacity'
         D = f.scaled('dps', 'dmg')

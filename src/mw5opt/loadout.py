@@ -1,4 +1,4 @@
-"""Per-weapon metrics, the heat model and hardpoint fitting shared by the optimiser and its goals.
+"""Per-weapon metrics, the heat model and hardpoint fitting, which the optimiser and its goals share.
 
 The numbers follow the Mech Builder sheet: damage and heat per trigger pull, cycle time (cooldown plus
 firing duration), DPS and HPS as in WeaponStatsSummary, and the sheet's heat model:

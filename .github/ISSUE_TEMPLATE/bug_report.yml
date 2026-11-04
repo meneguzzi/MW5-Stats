@@ -1,0 +1,40 @@
+name: Bug
+description: mw5-data or mw5-optimize fails, crashes, or cannot read your copy of the game.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What went wrong
+      description: The command you ran and what happened instead of what you expected.
+    validations:
+      required: true
+
+  - type: textarea
+    id: output
+    attributes:
+      label: Output or error
+      description: The full error message or traceback.
+      render: text
+    validations:
+      required: true
+
+  - type: input
+    id: platform
+    attributes:
+      label: Platform and Python version
+      description: e.g. Windows 11, Python 3.12; macOS 15 with CrossOver, Python 3.13; Linux with Proton.
+    validations:
+      required: true
+
+  - type: input
+    id: game
+    attributes:
+      label: Game store and version
+      description: "Steam, Epic, or other; and pak_modified from source.json if mw5-data ran."
+
+  - type: input
+    id: mw5opt-version
+    attributes:
+      label: mw5opt version
+      description: "`python -c 'import mw5opt; print(mw5opt.__version__)'`, or the commit"
