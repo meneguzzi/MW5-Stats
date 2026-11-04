@@ -14,7 +14,7 @@ The repository contains no game data, and every user generates it from a copy of
 ## Installation
 
 ```sh
-pip install git+https://github.com/OWNER/REPO       # placeholder: replace with the repository's address
+pip install git+https://github.com/meneguzzi/MW5-Stats
 mw5-data                                           # reads your installed game; run it again after each patch or DLC
 ```
 
@@ -80,7 +80,7 @@ The integer-programming solvers are faster than the default for alpha and slower
 
 ## How we model the numbers
 
-The optimiser models the damage, heat and ammunition of each weapon per trigger pull and its cycle time, following the community *MW5 Mech Builder* spreadsheet.
+The optimiser models the damage, heat and ammunition of each weapon per trigger pull and its cycle time, following the community spreadsheet [*MW5 Mech Builder*](https://docs.google.com/spreadsheets/d/1zL7fRMEycIgFkFs645GvO6rxAex92tBzDXLAjByZedI/edit?usp=sharing) ([announcement on r/Mechwarrior5](https://www.reddit.com/r/Mechwarrior5/comments/p8gtdv/mw5_mech_builder_with_dpsheatarmorammo_analysis/)).
 Inner Sphere weapons are tier 1, that is, the base item without brand bonuses, unless you give `--tier`.
 For tiers 0 and 2-5 the optimiser uses the weapon's tier asset and applies its bonuses, which reproduces Sarna.net's values for every tier we checked (ER PPC, Flamer and LRM 10 at tier 3; Large Chemical Laser at tiers 1, 3 and 5).
 One bonus, the cooldown reduction of MRMs, Large Chemical Lasers and SRM 2 Streams, is in seconds and not a percentage, as the Large Chemical Laser's rates of fire on Sarna.net show.
@@ -117,4 +117,4 @@ python -m unittest discover -s tests    # tests on made-up data; set MW5OPT_DATA
 We release the code under the GNU General Public License, version 3 or later (see `LICENSE`).
 Piranha Games develops *MechWarrior 5: Mercenaries*, and MechWarrior and BattleTech are trademarks of their owners; this project is unofficial and has no affiliation with either.
 The repository contains no game data, since `mw5-data` reads it from the copy of the game each user owns and keeps it on that user's machine.
-The weapon model follows the community *MW5 Mech Builder* spreadsheet, and we checked the decoded data against Sarna.net's tables.
+The weapon model and the sustained-DPS formula follow the community spreadsheet [*MW5 Mech Builder*](https://docs.google.com/spreadsheets/d/1zL7fRMEycIgFkFs645GvO6rxAex92tBzDXLAjByZedI/edit?usp=sharing) (version of 25 April 2023) by [u/OrpheusOfGSR](https://www.reddit.com/user/OrpheusOfGSR/), who shared it in the r/Mechwarrior5 post [*MW5 Mech Builder with DPS/Heat/Armor/Ammo Analysis*](https://www.reddit.com/r/Mechwarrior5/comments/p8gtdv/mw5_mech_builder_with_dpsheatarmorammo_analysis/), and we checked the decoded data against [Sarna.net](https://www.sarna.net/wiki/MechWarrior_5:_Mercenaries)'s tables.

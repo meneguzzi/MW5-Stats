@@ -19,6 +19,10 @@ classifiers = [
 ]
 dependencies = []
 
+[project.urls]
+Homepage = "https://github.com/meneguzzi/MW5-Stats"
+Issues = "https://github.com/meneguzzi/MW5-Stats/issues"
+
 [project.optional-dependencies]
 highs = ["scipy>=1.9"]
 cbc = ["cylp>=0.94", "numpy", "scipy"]
