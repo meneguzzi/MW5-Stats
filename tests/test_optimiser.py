@@ -1,0 +1,171 @@
+"""Tests of the optimiser's model and search on made-up data (no game data needed).
+
+  python -m unittest discover -s tests       (from the repository, with the package installed or src/ on PYTHONPATH)
+The last test class also checks results on real game data, and runs only when MW5OPT_DATA points to it.
+"""
+import itertools
+import math
+import os
+import shutil
+import unittest
+
+from fixtures import WEAPONS, mech
+from mw5opt import fill, heatsinks, loadout
+from mw5opt import traits as upgrades
+from mw5opt.goals import GOALS, Env
+from mw5opt.search import Optimiser, select
+
+
+def optimiser(m, goal, hs=('Single',), weapons=WEAPONS, use_slots=True, armor=1.0):
+    return Optimiser(m, weapons, GOALS[goal], hs, armor, 3, use_slots)
+
+
+def brute_force(opt, goal):
+    """Best score over every weapon fit and heat-sink mix, by enumeration."""
+    slots = loadout.hardpoint_slots(opt.mech)
+    options = [[None] + [w for w in opt.pool if loadout.fits(w, t, s)] for t, s in slots]
+    best = -math.inf
+    fx = upgrades.Effects(())
+    for choice in itertools.product(*options):
+        b, tons, aslots = loadout.EMPTY, 0.0, 0
+        for (t, s), w in zip(slots, choice):
+            if w is not None:
+                met = opt.metrics(w, fx)
+                b = loadout.add_weapon(b, t, s, met); tons += met['tons'] + met['ammo']; aslots += met['aslots']
+        if tons > opt.free + 1e-9 or aslots > opt.max_slots:
+            continue
+        for r in opt.evaluate(b, tons, aslots, fx):
+            best = max(best, r.scores[0])
+    return best
+
+
+class HeatModel(unittest.TestCase):
+    def test_heat_neutral_build_keeps_all_out_dps(self):
+        self.assertEqual(loadout.sustained_dps(5.0, 1.0, 2.0, 30), 5.0)
+        self.assertTrue(math.isinf(loadout.time_to_overheat(1.0, 2.0, 30)))
+
+    def test_overheating_build_fires_part_of_the_time(self):
+        d = (30 - 3) / (4.0 - 1.0)          # seconds to overheat
+        c = 30 / 1.0                         # seconds to cool down
+        self.assertAlmostEqual(loadout.sustained_dps(10.0, 4.0, 1.0, 30), 10.0 * d / (d + c))
+
+    def test_alpha_must_stay_below_capacity(self):
+        self.assertTrue(loadout.alpha_fireable(29.9, 30))
+        self.assertFalse(loadout.alpha_fireable(30, 30))
+
+
+class HeatSinkPlacement(unittest.TestCase):
+    def test_doubles_go_whole_into_one_location(self):
+        m = mech({}, slots_by_loc={'LeftTorso': 4, 'RightTorso': 2}, enginehs=0)
+        # an IS double takes 3 slots: one fits in the left torso, none in the right torso
+        self.assertIsNotNone(heatsinks.place_heatsinks(['Double'], (1,), m, True))
+        self.assertIsNone(heatsinks.place_heatsinks(['Double'], (2,), m, True))
+
+    def test_engine_slots_fill_first(self):
+        m = mech({}, slots_by_loc={'LeftTorso': 1}, enginehs=2)
+        engine, per_loc, used = heatsinks.place_heatsinks(['Double'], (2,), m, True)
+        self.assertEqual(engine, {'Double': 2})
+        self.assertEqual(used, 0)
+
+
+class Search(unittest.TestCase):
+    MECH = mech({'Energy-L': 1, 'Energy-M': 1, 'Ballistic-L': 1})
+
+    def test_dps_matches_brute_force(self):
+        opt = optimiser(self.MECH, 'dps', hs=('Single', 'Double'))
+        best = select(opt.run(None), opt.goal, 1)[0].scores[0]
+        self.assertAlmostEqual(best, brute_force(opt, 'dps'))
+
+    def test_alpha_matches_brute_force_and_is_fireable(self):
+        opt = optimiser(self.MECH, 'alpha', hs=('Single', 'Double'))
+        r = select(opt.run(None), opt.goal, 1)[0]
+        self.assertAlmostEqual(r.scores[0], brute_force(opt, 'alpha'))
+        self.assertLess(r.build.aheat, r.cap)
+
+    def test_builds_respect_tonnage(self):
+        opt = optimiser(self.MECH, 'dps', hs=('Single', 'Double'))
+        for r in opt.run(None):
+            self.assertLessEqual(r.tons + r.hs_tons, opt.free + 1e-9)
+
+    def test_pareto_frontier_is_not_dominated(self):
+        opt = optimiser(self.MECH, 'pareto', hs=('Single', 'Double'))
+        front = opt.run(None)
+        for a in front:
+            for b in front:
+                if a is not b:
+                    self.assertFalse(b.scores[0] >= a.scores[0] and b.scores[1] >= a.scores[1]
+                                     and b.scores != a.scores)
+
+
+class SpareTonnage(unittest.TestCase):
+    def test_fill_keeps_the_score_and_uses_spare_tonnage(self):
+        m = mech({'Energy-L': 1}, tons=60)
+        opt = optimiser(m, 'alpha', hs=('Single',))
+        r = select(opt.run(None), opt.goal, 1)[0]
+        f = fill.complete(opt, r, fill.STEPS)
+        self.assertEqual(f.scores, r.scores)
+        self.assertGreaterEqual(f.hs_tons, r.hs_tons)
+        self.assertLessEqual(f.tons + f.hs_tons + (f.armor_tons or 0), opt.free + 1e-9)
+
+    def test_fill_adds_ammunition_to_ballistics(self):
+        m = mech({'Ballistic-L': 1}, tons=60)
+        opt = optimiser(m, 'alpha')
+        r = select(opt.run(None), opt.goal, 1)[0]
+        f = fill.complete(opt, r, ('ammo',))
+        self.assertGreater(sum(f.ammo_extra.values()), 0)
+
+    def test_parse(self):
+        self.assertEqual(fill.parse('none'), ())
+        self.assertEqual(fill.parse('armor,ammo'), ('armor', 'ammo'))
+        with self.assertRaises(ValueError):
+            fill.parse('ammo,ammo')
+
+
+class Upgrades(unittest.TestCase):
+    T = {'dmg-e': upgrades.Trait('X_Trait1', 'dmg-e', 'Energy Damage', 'X', 1, 1,
+                                 ((('dmg',), 0.1, ('Weapon.Energy',)),), {}, '')}
+
+    def test_damage_upgrade_raises_alpha(self):
+        m = mech({'Energy-L': 1})
+        opt = optimiser(m, 'alpha')
+        base = select(opt.run(self.T), opt.goal, 1)[0].scores[0]
+        boosted = select(opt.run(self.T, fixed=(self.T['dmg-e'],)), opt.goal, 1)[0].scores[0]
+        self.assertAlmostEqual(boosted, base * 1.1)
+
+    def test_upgrade_covers_by_tag_prefix(self):
+        self.assertTrue(upgrades.covers(('Weapon.Energy',), 'Weapon.Energy.Laser.Test'))
+        self.assertFalse(upgrades.covers(('Weapon.Energy',), 'Weapon.EnergyX'))
+
+
+@unittest.skipUnless(shutil.which('cbc'), 'the cbc program is not installed')
+class MilpAgreesWithSearch(unittest.TestCase):
+    def test_cbc_cli_matches_python(self):
+        from mw5opt import backend
+        m = mech({'Energy-L': 1, 'Energy-M': 1, 'Ballistic-L': 1})
+        for goal in ('alpha', 'dps'):
+            p = backend.Problem(m, WEAPONS, GOALS[goal], ('Single', 'Double'), 1.0, 3, True, {}, (), False, 1)
+            py = backend.get('python').run(p)[0][0].scores[0]
+            cbc = backend.get('cbc-cli').run(p)[0][0].scores[0]
+            self.assertAlmostEqual(py, cbc, places=6)
+
+
+@unittest.skipUnless(os.environ.get('MW5OPT_DATA'), 'set MW5OPT_DATA to a generated data folder')
+class RealData(unittest.TestCase):
+    """Known results on the game data of the patch of 2026-10-27 (see the README's examples)."""
+
+    def best(self, *args):
+        import contextlib, io
+        from mw5opt import optimize
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            optimize.main(list(args) + ['--top', '1'])
+        line = next(l for l in out.getvalue().splitlines() if l.startswith('#1'))
+        return float(line.split()[2].rstrip(',') if 'alpha' in line.split()[1] else line.split()[3])
+
+    def test_mad_4a(self):
+        self.assertAlmostEqual(self.best('MAD-4A', '--goal', 'alpha'), 66.0, places=2)
+        self.assertAlmostEqual(self.best('MAD-4A', '--goal', 'dps', '--min-range', '300'), 9.39, places=2)
+
+
+if __name__ == '__main__':
+    unittest.main()

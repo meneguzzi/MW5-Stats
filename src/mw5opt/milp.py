@@ -1,8 +1,8 @@
 """Mixed-integer programming backend: the loadout problem as a solver-neutral linear model.
 
 LinearModel collects variables and constraints; an adapter module solves it (ADAPTERS):
-  cbc      milp_cylp     COIN-OR Cbc through cylp (mw5-stats environment);
-  highs    milp_scipy    HiGHS through scipy.optimize.milp (mw5-stats environment);
+  cbc      milp_cylp     COIN-OR Cbc through cylp (extra 'cbc');
+  highs    milp_scipy    HiGHS through scipy.optimize.milp (extra 'highs');
   cbc-cli  milp_cbc_cli  the cbc program, given the model as an MPS file (standard library; cbc on PATH).
 Another MILP solver only needs an adapter module with
     solve(model, objective, maximize=True, timing=None) -> (values, objective value) | None,
@@ -40,19 +40,18 @@ import importlib
 import math
 import time
 
-import traits as upgrades
-from backend import Backend, BackendUnavailable
-from search import Optimiser, Result, select
-from loadout import EMPTY, Build, fits, hardpoint_slots
-from heatsinks import HS
-import model
+from . import traits as upgrades
+from .backend import Backend, BackendUnavailable
+from .search import Optimiser, Result, select
+from .loadout import EMPTY, Build, fits, hardpoint_slots
+from .heatsinks import HS
+from . import model
 
 INF = math.inf
-_ENV = 'needs the conda environment in environment.yml (conda activate mw5-stats)'
 ADAPTERS = {
-    'cbc': ('milp_cylp', _ENV),
-    'highs': ('milp_scipy', _ENV),
-    'cbc-cli': ('milp_cbc_cli', 'needs the cbc program on PATH (e.g. brew install cbc)'),
+    'cbc': ('milp_cylp', "needs cylp: pip install 'mw5opt[cbc]' (or the conda environment in environment.yml)"),
+    'highs': ('milp_scipy', "needs scipy: pip install 'mw5opt[highs]'"),
+    'cbc-cli': ('milp_cbc_cli', 'needs the cbc program on PATH (e.g. brew install cbc, apt install coinor-cbc)'),
 }
 ALPHA_EPS = 1e-4     # alpha goal: volley heat must stay this far below capacity (the model says <)
 TOL = 1e-6           # dps goal: an improvement must exceed this
@@ -230,7 +229,7 @@ class MilpBackend(Backend):
         self.name = solver
         module, hint = ADAPTERS[solver]
         try:
-            self.adapter = importlib.import_module(module)
+            self.adapter = importlib.import_module('.' + module, __package__)
         except ImportError as e:
             raise BackendUnavailable(f'{e}; this solver {hint}') from e
         self.solves = 0

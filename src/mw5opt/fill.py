@@ -16,8 +16,8 @@ Steps left out of --fill are skipped, so their tonnage stays unused.
 """
 import math
 
-from goals import Env
-from loadout import sustained_dps
+from .goals import Env
+from .loadout import sustained_dps
 
 STEPS = ('heatsinks', 'ammo', 'armor')
 

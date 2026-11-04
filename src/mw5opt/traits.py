@@ -14,7 +14,8 @@ The stacking rules above are assumptions: the game data does not say whether per
 """
 import collections, json, os, re
 
-HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+from . import datadir
+
 EXCLUSIVE_LEVELS = False  # a mech can carry level I and level II of the same upgrade (confirmed by the user)
 
 # family (asset stem without _Trait<n>) -> mnemonic stem
@@ -54,7 +55,7 @@ def covers(tags, weapon_tag):
 
 def load():
     """All mech upgrades, keyed by mnemonic, in display order."""
-    with open(os.path.join(HERE, 'gamedata', 'traits.json')) as f:
+    with open(datadir.path('traits.json')) as f:
         assets = json.load(f)
     defaults = {}   # class name -> class default properties (values an instance omits)
     for objs in assets.values():

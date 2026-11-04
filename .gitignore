@@ -5,6 +5,18 @@ __pycache__/
 # LibreOffice lock files
 .~lock.*#
 
-# Data decoded from the game's assets (about 40 MB, regenerable with tools/dump_gamedata.py).
-# Uncomment to keep it out of the repository, e.g. before publishing it.
-# gamedata/
+# Data decoded from the game's assets: never published. Each user generates it with mw5-data;
+# this local copy is the development data (MW5OPT_DATA=gamedata).
+gamedata/
+# Packaging and virtual environments
+*.egg-info/
+build/
+dist/
+.venv/
+
+# Reference material used while building the tools (community spreadsheets, Sarna copies,
+# the rebuilt spreadsheet): kept locally, not published.
+context/
+
+# Local working notes for Claude Code (AGENTS.md is the tracked guide)
+CLAUDE.md

@@ -1,13 +1,10 @@
-"""Normalise gamedata/*.json into flat mech and weapon records.
+"""Normalise the decoded game data (see datadir) into flat mech and weapon records.
 
-  python3 -I tools/model.py [GAMEDATA_DIR]   -> prints a summary and writes GAMEDATA_DIR/model.json
-GAMEDATA_DIR defaults to gamedata/; it is also where the other JSON files are read from.
-Used by rebuild_builder.py.
+`write_summary()` also writes model.json, the flattened records, into the data folder; `mw5-data` calls it.
 """
 import os, re, json, collections
 
-HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-G = os.path.join(HERE, 'gamedata')
+from . import datadir
 LOCS = ['Head', 'CenterTorso', 'LeftTorso', 'RightTorso', 'LeftArm', 'RightArm', 'LeftLeg', 'RightLeg']
 SIZE_WORD = {'Extra Small': 'XS', 'Extra Large': 'XL', 'Large': 'L', 'Medium': 'M', 'Small': 'S'}
 SLOT_RX = re.compile(r'(Extra Small|Extra Large|Large|Medium|Small) (Energy|Ballistic|Missile|Omni)$')
@@ -15,7 +12,7 @@ SKIP_MECH = re.compile(r'_(Boss|Cinematic|Test|Tutorial)$', re.I)
 
 
 def jl(name):
-    with open(os.path.join(G, name)) as f:
+    with open(datadir.path(name)) as f:
         return json.load(f)
 
 
@@ -227,16 +224,17 @@ def weapons(tier=1):
     return out, unknown_quirks
 
 
-if __name__ == '__main__':
-    import sys
-    if len(sys.argv) > 1:
-        G = sys.argv[1]
+def write_summary(verbose=True):
+    """Write model.json (the flattened records) into the data folder and print a summary."""
     M = mechs(); W, uq = weapons()
-    print('mechs', len(M), collections.Counter(r['source'] for r in M))
-    print('hardpoint kinds', collections.Counter(k for r in M for k in r['hardpoints']))
-    print('weapons', len(W), collections.Counter((w['kind'], w['type']) for w in W))
-    print('unknown quirks', uq)
-    print('no ammo/ton but ballistic/missile:', [w['name'] for w in W if w['type'] in ('Ballistic', 'Missile') and not w['ammoperton']])
-    with open(os.path.join(G, 'model.json'), 'w') as f:
+    if verbose:
+        print('mechs', len(M), dict(collections.Counter(r['source'] for r in M)))
+        print('weapons', len(W), dict(collections.Counter(f"{w['kind']} {w['type']}" for w in W)))
+        print('quirks not modelled', dict(uq))
+        missing = [w['name'] for w in W if w['type'] in ('Ballistic', 'Missile') and not w['ammoperton']]
+        if missing:
+            print('WARNING: ballistic or missile weapons without ammunition data:', missing)
+    with open(os.path.join(datadir.get(), 'model.json'), 'w') as f:
         json.dump({'mechs': M, 'weapons': [{k: v for k, v in w.items() if not k.startswith('_')} for w in W]},
                   f, indent=1)
+    return M, W

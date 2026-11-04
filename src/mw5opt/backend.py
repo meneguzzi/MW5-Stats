@@ -6,8 +6,8 @@ numbers; the notes are lines for the user (e.g. solver statistics).
 
   python  the dynamic programme in search.py: standard library only, every goal.
   cbc     mixed-integer programming (milp.py) with COIN-OR Cbc through cylp: goals alpha and dps;
-          needs the conda environment in environment.yml.
-  highs   the same formulation with HiGHS through scipy.optimize.milp (same environment).
+          needs the extra 'cbc' (pip install 'mw5opt[cbc]').
+  highs   the same formulation with HiGHS through scipy.optimize.milp; needs the extra 'highs'.
   cbc-cli the same formulation with the cbc program, given an MPS file (standard library; cbc on PATH).
 
 To add a backend, subclass Backend and register a factory in BACKENDS (with a line in HELP). A backend
@@ -43,7 +43,7 @@ class PythonBackend(Backend):
     name = 'python'
 
     def run(self, p):
-        from search import Optimiser
+        from .search import Optimiser
         opt = Optimiser(p.mech, p.pool, p.goal, p.hs_types, p.armor_frac, p.ammo_minutes, p.use_slots)
         results = opt.run(p.traits, p.fixed, p.auto, p.top)
         notes = []
@@ -54,7 +54,7 @@ class PythonBackend(Backend):
 
 def _lazy(module, cls, *args):
     def make():
-        return getattr(importlib.import_module(module), cls)(*args)
+        return getattr(importlib.import_module('.' + module, __package__), cls)(*args)
     return make
 
 
@@ -66,8 +66,8 @@ BACKENDS = {
 }
 HELP = {
     'python': 'dynamic programme in pure Python (default; every goal)',
-    'cbc': 'mixed-integer programming with COIN-OR Cbc via cylp (goals alpha and dps; needs mw5-stats)',
-    'highs': 'the same with HiGHS via scipy (needs mw5-stats)',
+    'cbc': "mixed-integer programming with COIN-OR Cbc via cylp (goals alpha and dps; pip install 'mw5opt[cbc]')",
+    'highs': "the same with HiGHS via scipy (pip install 'mw5opt[highs]')",
     'cbc-cli': 'the same with the cbc program via an MPS file (needs cbc on PATH)',
 }
 

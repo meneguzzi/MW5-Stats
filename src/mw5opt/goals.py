@@ -18,7 +18,7 @@ also gets a '<name>+hp' variant (WithHP) that adds protection as one more object
 import math
 from collections import namedtuple
 
-from loadout import sustained_dps, alpha_fireable
+from .loadout import sustained_dps, alpha_fireable
 
 # The setting a complete build is scored in: cooling rate, heat capacity, and protection
 # (armor plus structure points, after upgrades).

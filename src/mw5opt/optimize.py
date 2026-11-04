@@ -1,15 +1,20 @@
-"""Find the best weapon loadout for one mech, using the Mech Builder's own damage/heat model.
+"""Find the best weapon loadout for a MechWarrior 5: Mercenaries mech.
 
-  python3 -I tools/optimize.py MECH [--goal alpha|dps|pareto|alpha+hp|dps+hp|pareto+hp] [--tech IS|Clan|all]
-                               [--tier 0-5] [--armor 1.0] [--ammo-minutes 3] [--top 5] [--no-slots]
-                               [--min-range METRES] [--exclude NAME,NAME]
-                               [--heatsinks mixed|chassis|single|double|clan-double|TYPE,TYPE]
-                               [--traits [auto | UPGRADE,UPGRADE[,auto]]] [--solver python|cbc]
+  mw5-optimize MECH [--goal alpha|dps|pareto|alpha+hp|dps+hp|pareto+hp] [--tech IS|Clan|all]
+               [--tier 0-5] [--armor 1.0] [--ammo-minutes 3] [--top 5] [--no-slots]
+               [--min-range METRES] [--exclude NAME,NAME]
+               [--heatsinks mixed|chassis|single|double|clan-double|TYPE,TYPE]
+               [--traits [auto | UPGRADE,UPGRADE[,auto]]] [--fill STEPS] [--solver NAME] [--data DIR]
+  mw5-optimize --list mechs|weapons|upgrades [FILTER]
 
-MECH is a variant key (MAD-4A) or a MechStatsSummary name (MARAUDER II MAD-4A).
+MECH is a variant code (MAD-4A) or a full name (MARAUDER II MAD-4A), in any letter case.
+The game data comes from `mw5-data`, which reads your installed copy of the game.
 
 Module layout:
-  loadout.py    weapon metrics, heat model, hardpoint fitting (same model as the MechBuilder sheet);
+  datadir.py    where the generated game data lives;
+  setup_data.py mw5-data: finds the game, extracts (pak.py) and decodes (uasset.py, extract.py) its data;
+  model.py      flat mech and weapon records from the decoded data;
+  loadout.py    weapon metrics, heat model, hardpoint fitting;
   heatsinks.py  heat-sink types, engine and per-location placement, candidate mixes;
   traits.py     mech upgrades: mnemonics, effects, the upgrades relevant to a build;
   goals.py      the optimisation goals (add new ones there);
@@ -32,19 +37,19 @@ Model notes (see loadout.py, heatsinks.py and traits.py for details):
     optimiser choose them within the mech's upgrade slots.
 
 Solvers: --solver picks the backend (backend.py). 'python' is the dynamic programme in search.py and
-needs only the standard library; the others need the conda environment in environment.yml.
+needs only the standard library; the MILP solvers need optional packages (see the README).
 """
 import sys, os, math, argparse, collections
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import model
-import traits as upgrades
-from loadout import time_to_overheat, free_tonnage
-from heatsinks import HS_NAME, LOC_ABBR, heatsink_types, layout
-from goals import GOALS
-import backend
-import fill as filling
-from search import Optimiser
+from . import datadir
+from . import model
+from . import traits as upgrades
+from .loadout import time_to_overheat, free_tonnage
+from .heatsinks import HS_NAME, LOC_ABBR, heatsink_types, layout
+from .goals import GOALS
+from . import backend
+from . import fill as filling
+from .search import Optimiser
 
 
 def report(mech, r, goal, hs_types, free, show_slots, show_traits, i, opt=None):
@@ -81,12 +86,15 @@ def report(mech, r, goal, hs_types, free, show_slots, show_traits, i, opt=None):
 
 
 def parser(T):
-    """The command-line parser (also used by bench_milp.py to describe its cases)."""
+    """The command-line parser (also used by bench_milp.py to describe its cases). T: the upgrades, or None
+    when the game data is not there yet (the help then says how to generate it)."""
+    table = upgrades.help_table(T) if T else 'upgrades: generate the game data with mw5-data to list them'
     ap = argparse.ArgumentParser(
-        description=__doc__.split('\n')[0], formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog='goals:\n' + '\n'.join(f'  {g.name:10} {g.help}' for g in GOALS.values()) + '\n\n'
-               + upgrades.help_table(T))
-    ap.add_argument('mech')
+        prog='mw5-optimize', description=__doc__.split('\n')[0], formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog='goals:\n' + '\n'.join(f'  {g.name:10} {g.help}' for g in GOALS.values()) + '\n\n' + table)
+    ap.add_argument('mech', nargs='?', help='variant code (MAD-4A) or full name; with --list, a filter')
+    ap.add_argument('--list', choices=['mechs', 'weapons', 'upgrades'], help='list what the data contains and exit')
+    ap.add_argument('--data', help='game data folder (default: $MW5OPT_DATA or your user data folder; see mw5-data)')
     ap.add_argument('--goal', default='dps', choices=list(GOALS))
     ap.add_argument('--tech', default='IS', choices=['IS', 'Clan', 'all'])
     ap.add_argument('--tier', type=int, default=1, choices=range(0, 6), help='Inner Sphere weapon tier (Clan is always 6)')
@@ -114,9 +122,7 @@ def make_problem(a, T, M=None):
     """(backend.Problem, weapons of the chosen tier, excluded names) for parsed options a; exits on
     invalid options. M: model.mechs(), passed in to avoid reloading it."""
     M = M or model.mechs(); W, _ = model.weapons(a.tier)
-    mech = next((m for m in M if a.mech in (m['key'], m['name'])), None)
-    if not mech:
-        sys.exit(f'unknown mech {a.mech}')
+    mech = find_mech(M, a.mech)
     try:
         fixed, auto = upgrades.parse(a.traits, T) if a.traits else ((), False)
     except ValueError as e:
@@ -137,9 +143,57 @@ def make_problem(a, T, M=None):
     return problem, W, excl
 
 
-def main():
-    T = upgrades.load()
-    a = parser(T).parse_args()
+def find_mech(M, query):
+    """The mech whose code or full name is query (any case); exits with suggestions when there is none."""
+    q = query.strip().upper()
+    for m in M:
+        if q in (m['key'].upper(), m['name'].upper()):
+            return m
+    near = [m for m in M if q in m['name'].upper() or q in m['key'].upper()]
+    hint = (': did you mean ' + ', '.join(sorted(m['key'] for m in near)[:12]) + '?') if near else \
+        '; mw5-optimize --list mechs shows them all'
+    sys.exit(f'unknown mech {query}{hint}')
+
+
+def list_data(what, filt, T):
+    f = (filt or '').upper()
+    if what == 'upgrades':
+        print(upgrades.help_table(T))
+        return
+    if what == 'mechs':
+        rows = sorted(model.mechs(), key=lambda m: m['name'])
+        for m in rows:
+            line = (f"{m['key']:14} {m['name']:40} {m['tons']:>3} t  {m['techbase']:11} {m['source']:5}  "
+                    + ' '.join(f'{k}:{n}' for k, n in sorted(m['hardpoints'].items())))
+            if f in line.upper():
+                print(line)
+        return
+    W, _ = model.weapons(1)
+    for w in sorted(W, key=lambda w: (w['type'], w['size'], w['name'])):
+        line = (f"{w['name']:28} {w['display']:32} {w['type']:9} {w['size']:2} {w['tons']:>5g} t  "
+                f"{w['techbase']:11} {w['maxrange']:>5.0f} m")
+        if f in line.upper():
+            print(line)
+
+
+def main(argv=None):
+    pre = argparse.ArgumentParser(add_help=False)
+    pre.add_argument('--data')
+    known, _ = pre.parse_known_args(argv)
+    datadir.use(known.data)
+    try:
+        T = upgrades.load()
+    except FileNotFoundError:
+        T = None
+    a = parser(T).parse_args(argv)
+    if T is None:
+        sys.exit(f'no game data in {datadir.get()}: run mw5-data first (it reads your installed copy of '
+                 f'MechWarrior 5: Mercenaries), or point --data / MW5OPT_DATA to the data folder')
+    if a.list:
+        list_data(a.list, a.mech, T)
+        return
+    if not a.mech:
+        parser(T).error('give a mech (e.g. MAD-4A), or --list mechs')
     problem, W, excl = make_problem(a, T)
     mech, goal, hs_types, fixed, auto = problem.mech, problem.goal, problem.hs_types, problem.fixed, problem.auto
     try:

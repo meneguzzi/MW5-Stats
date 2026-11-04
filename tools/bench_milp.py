@@ -9,7 +9,8 @@ fastest wall time, and, for the MILP solvers, the median split of that time into
 input, solving, reading the answer back, and the Python side (formulation and re-scoring).
 All solvers must reach the same objective on a case; a difference is flagged with '!'.
 Solvers that cannot run here (missing packages or programs) are skipped with a note.
-Run it inside the mw5-stats environment to include cbc and highs.
+Run it where cylp and scipy are installed (e.g. the mw5-stats conda environment) to include cbc and highs.
+The game data comes from --data, MW5OPT_DATA or the user data folder, as for mw5-optimize.
 """
 import argparse
 import os
@@ -17,11 +18,10 @@ import statistics
 import sys
 import time
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import model
-import traits as upgrades
-import backend
-from optimize import parser, make_problem
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'src'))
+from mw5opt import model, backend, datadir
+from mw5opt import traits as upgrades
+from mw5opt.optimize import parser, make_problem
 
 CASES = {
     'quick': [
@@ -57,7 +57,9 @@ def main():
     ap.add_argument('--cases', default='quick', choices=list(CASES))
     ap.add_argument('--repeat', type=int, default=3)
     ap.add_argument('--out', help='also write the table to this Markdown file')
+    ap.add_argument('--data', help='game data folder')
     a = ap.parse_args()
+    datadir.use(a.data)
     T, M = upgrades.load(), model.mechs()
     solvers, skipped = [], []
     for s in a.solvers.split(','):

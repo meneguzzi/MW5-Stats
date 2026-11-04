@@ -1,8 +1,8 @@
 """Minimal read-only reader for UE4 pak v11 (unencrypted, uncompressed entries).
 
-  pak.py list PAK [regex]            -> path, size
-  pak.py extract PAK OUTDIR [regex]  -> writes matching files under OUTDIR
-                                        (default regex: dump_gamedata.EXTRACT, the files gamedata/ is built from)
+  python -m mw5opt.pak list PAK [regex]            -> path, size
+  python -m mw5opt.pak extract PAK OUTDIR [regex]  -> writes matching files under OUTDIR
+                                                      (default regex: extract.EXTRACT, the files the optimiser needs)
 The pak is only ever opened with mode 'rb'.
 """
 import sys, os, re, struct, io
@@ -70,29 +70,43 @@ def read_file(f, enc, eo):
     return f.read(usz)
 
 
-if __name__ == '__main__':
-    cmd, pak = sys.argv[1], sys.argv[2]
+def extract(pak, out, pattern=None):
+    """Copy the pak entries matching `pattern` (default: extract.EXTRACT, the files the optimiser needs)
+    under the folder `out`; returns how many were written. The pak is only read."""
+    if pattern is None:
+        from .extract import EXTRACT as pattern
+    rx = re.compile(pattern)
     f, enc, files = open_index(pak)
+    n = 0
+    with f:
+        for p, eo in files:
+            if not rx.search(p):
+                continue
+            dst = os.path.join(out, p.replace('../../../', ''))
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            with open(dst, 'wb') as o:
+                o.write(read_file(f, enc, eo))
+            n += 1
+    return n
+
+
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    if len(argv) < 2 or argv[0] not in ('list', 'extract'):
+        sys.exit(__doc__)
+    cmd, pak = argv[0], argv[1]
     if cmd == 'list':
-        rx = re.compile(sys.argv[3]) if len(sys.argv) > 3 else None
+        f, enc, files = open_index(pak)
+        rx = re.compile(argv[2]) if len(argv) > 2 else None
         for p, eo in files:
             if rx and not rx.search(p): continue
             try: sz = decode(enc, eo)[1] if eo >= 0 else -1
             except ValueError as e: sz = str(e)
             print(p, sz)
-    elif cmd == 'extract':
-        out = sys.argv[3]
-        if len(sys.argv) > 4:
-            rx = re.compile(sys.argv[4])
-        else:
-            sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-            from dump_gamedata import EXTRACT
-            rx = re.compile(EXTRACT)
-        n = 0
-        for p, eo in files:
-            if not rx.search(p): continue
-            dst = os.path.join(out, p.replace('../../../', ''))
-            os.makedirs(os.path.dirname(dst), exist_ok=True)
-            with open(dst, 'wb') as o: o.write(read_file(f, enc, eo))
-            n += 1
-        print(n, 'files extracted to', out)
+    else:
+        n = extract(pak, argv[2], argv[3] if len(argv) > 3 else None)
+        print(n, 'files extracted to', argv[2])
+
+
+if __name__ == '__main__':
+    main()

@@ -1,4 +1,4 @@
-"""milp.LinearModel solved with COIN-OR Cbc through cylp (needs the mw5-stats conda environment).
+"""milp.LinearModel solved with COIN-OR Cbc through cylp (extra 'cbc': pip install 'mw5opt[cbc]').
 
 Adapters share one interface; see milp.py's docstring.
 """

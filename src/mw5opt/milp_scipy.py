@@ -1,4 +1,4 @@
-"""milp.LinearModel solved with HiGHS through scipy.optimize.milp (needs the mw5-stats conda environment).
+"""milp.LinearModel solved with HiGHS through scipy.optimize.milp (extra 'highs').
 
 Adapters share one interface; see milp.py's docstring.
 """

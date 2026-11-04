@@ -7,7 +7,7 @@ Items within a location are assumed rearrangeable, so a location's free slots ar
 """
 import collections
 
-import model
+from . import model
 
 HS = {'Single': (0.1, 1, 1), 'Double': (0.2, 2, 3), 'Double.Clan': (0.2, 2, 2)}  # cooling, capacity, slots
 HS_NAME = {'Single': 'single', 'Double': 'IS double', 'Double.Clan': 'Clan double'}

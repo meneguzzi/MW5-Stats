@@ -13,11 +13,11 @@ backend reports through the same model.
 """
 import collections
 
-import model
-import traits as upgrades
-from loadout import EMPTY, weapon_metrics, fits, hardpoint_slots, free_tonnage, add_weapon
-from heatsinks import heatsink_options
-from goals import Env, nondominated
+from . import model
+from . import traits as upgrades
+from .loadout import EMPTY, weapon_metrics, fits, hardpoint_slots, free_tonnage, add_weapon
+from .heatsinks import heatsink_options
+from .goals import Env, nondominated
 
 # ammo_extra ({weapon name: tons}) and armor_tons are set by fill.complete; tons and ammo_slots include
 # the extra ammunition.

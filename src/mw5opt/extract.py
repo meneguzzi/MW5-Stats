@@ -1,14 +1,12 @@
-"""Decode extracted MW5 assets into combined JSON files under gamedata/.
+"""Decode extracted MW5 assets into combined JSON files in the data folder.
 
-  python3 -I tools/pak.py extract PAK EXTRACT_ROOT       # copies out the files matching EXTRACT
-  python3 -I tools/dump_gamedata.py EXTRACT_ROOT [OUTDIR]
-EXTRACT_ROOT is the folder pak.py extracted into (contains MW5Mercs/Content); OUTDIR defaults to gamedata/.
-EXTRACT selects the pak entries to extract; GROUPS sorts the extracted assets into gamedata/<group>.json.
-Keep the two in step: a new group needs its files in EXTRACT as well.
+  python -m mw5opt.extract EXTRACT_ROOT OUTDIR
+EXTRACT_ROOT is the folder pak.extract wrote into (it contains MW5Mercs/Content). `mw5-data` (setup_data.py)
+runs both steps. EXTRACT selects the pak entries to extract; GROUPS sorts the extracted assets into
+<group>.json. Keep the two in step: a new group needs its files in EXTRACT as well.
 """
 import sys, os, re, json, struct, io
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from uasset import load
+from .uasset import load
 
 
 def load_string_table(path):
@@ -46,9 +44,9 @@ GROUPS = {
 }
 
 
-def main(extract_root, out=None):
+def decode(extract_root, out, verbose=True):
+    """Decode the assets under extract_root into out/*.json; returns the (file, error) pairs."""
     root = os.path.join(extract_root, 'MW5Mercs', 'Content')
-    out = out or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'gamedata')
     os.makedirs(out, exist_ok=True)
     res = {g: {} for g in GROUPS}
     errors = []
@@ -74,9 +72,14 @@ def main(extract_root, out=None):
         else:
             with open(os.path.join(out, g + '.json'), 'w') as fh:
                 json.dump(v, fh, indent=1, sort_keys=True, default=str)
-        print(g, len(v))
-    print('errors', len(errors)); [print(' ', *e) for e in errors[:20]]
+        if verbose:
+            print(f'  {g}: {len(v)}')
+    if verbose and errors:
+        print('decoding errors', len(errors)); [print(' ', *e) for e in errors[:20]]
+    return errors
 
 
 if __name__ == '__main__':
-    main(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None)
+    if len(sys.argv) != 3:
+        sys.exit(__doc__)
+    decode(sys.argv[1], sys.argv[2])
