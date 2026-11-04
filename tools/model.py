@@ -1,6 +1,7 @@
 """Normalise gamedata/*.json into flat mech and weapon records.
 
-  python3 -I tools/model.py      -> prints a summary and writes gamedata/model.json
+  python3 -I tools/model.py [GAMEDATA_DIR]   -> prints a summary and writes GAMEDATA_DIR/model.json
+GAMEDATA_DIR defaults to gamedata/; it is also where the other JSON files are read from.
 Used by rebuild_builder.py.
 """
 import os, re, json, collections
@@ -227,6 +228,9 @@ def weapons(tier=1):
 
 
 if __name__ == '__main__':
+    import sys
+    if len(sys.argv) > 1:
+        G = sys.argv[1]
     M = mechs(); W, uq = weapons()
     print('mechs', len(M), collections.Counter(r['source'] for r in M))
     print('hardpoint kinds', collections.Counter(k for r in M for k in r['hardpoints']))

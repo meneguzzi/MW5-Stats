@@ -80,8 +80,8 @@ PAK=".../MechWarrior 5 Mercenaries/MW5Mercs/Content/Paks/MW5Mercs-WindowsNoEdito
 OUT=/path/to/scratch/MW5-pak          # extracted assets, about 30 MB of data
 
 python3 -I tools/pak.py extract "$PAK" "$OUT"   # the files gamedata/ is built from
-python3 -I tools/dump_gamedata.py "$OUT"   # -> gamedata/*.json
-python3 -I tools/model.py                  # -> gamedata/model.json (prints a summary)
+python3 -I tools/dump_gamedata.py "$OUT"   # -> gamedata/*.json (a second argument writes elsewhere)
+python3 -I tools/model.py                  # -> gamedata/model.json (prints a summary; takes the folder as argument)
 python3 -I tools/rebuild_builder.py        # -> MW5 Mech Builder (rebuilt).ods
 python3 -I tools/odscalc.py "MW5 Mech Builder (rebuilt).ods" check WeaponStatsSummary MechStatsSummary
 ```

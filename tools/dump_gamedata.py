@@ -1,8 +1,8 @@
 """Decode extracted MW5 assets into combined JSON files under gamedata/.
 
   python3 -I tools/pak.py extract PAK EXTRACT_ROOT       # copies out the files matching EXTRACT
-  python3 -I tools/dump_gamedata.py EXTRACT_ROOT
-EXTRACT_ROOT is the folder pak.py extracted into (contains MW5Mercs/Content).
+  python3 -I tools/dump_gamedata.py EXTRACT_ROOT [OUTDIR]
+EXTRACT_ROOT is the folder pak.py extracted into (contains MW5Mercs/Content); OUTDIR defaults to gamedata/.
 EXTRACT selects the pak entries to extract; GROUPS sorts the extracted assets into gamedata/<group>.json.
 Keep the two in step: a new group needs its files in EXTRACT as well.
 """
@@ -46,9 +46,10 @@ GROUPS = {
 }
 
 
-def main(extract_root):
+def main(extract_root, out=None):
     root = os.path.join(extract_root, 'MW5Mercs', 'Content')
-    out = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'gamedata')
+    out = out or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'gamedata')
+    os.makedirs(out, exist_ok=True)
     res = {g: {} for g in GROUPS}
     errors = []
     for d, _, files in os.walk(root):
@@ -78,4 +79,4 @@ def main(extract_root):
 
 
 if __name__ == '__main__':
-    main(sys.argv[1])
+    main(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None)
