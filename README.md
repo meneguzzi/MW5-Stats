@@ -145,6 +145,9 @@ Hardpoint type and size counts match for 600 of the 615 variants that appear in 
 Clan weapon stats with their bonuses applied match Sarna's tier-6 values.
 Within the spreadsheet, every generated formula (about 27,000) re-evaluates to its stored value, and the original sample build (Atlas AS7-K) produces the same results as before.
 
+The data reflects the game as patched on 27 October 2026, which changed the base heat capacity or cooling of 52 variants, the arm slots of the SR-4 and the Light Gauss Rifle's ammunition.
+After that refresh the formulas still check, and the optimiser's example builds in this README are unchanged.
+
 ## Sources and licences
 
 The game data is decoded from *MechWarrior 5: Mercenaries* (copyright Piranha Games), and both the JSON in `gamedata/` and the numbers in the rebuilt spreadsheet derive from the game's assets.
