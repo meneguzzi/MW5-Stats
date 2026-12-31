@@ -86,6 +86,12 @@ def report(mech, r, goal, hs_types, free, show_slots, show_traits, i, opt=None):
           f'HPS {r.build.hps:.2f};  time to overheat {"∞" if math.isinf(d) else f"{d:.1f} s"}\n')
 
 
+# --tech value -> tech bases of the game data. Arena (rapid-fire autocannons, PPC-X) and Retro (rifles, chemical
+# lasers) weapons are Inner Sphere equipment.
+_IS = ('InnerSphere', 'LosTech', 'Arena', 'Retro')
+TECH = {'IS': _IS, 'Clan': ('Clan',), 'all': _IS + ('Clan',)}
+
+
 def parser(T):
     """The command-line parser, which bench_milp.py also uses to describe its cases. T: the upgrades, or None
     when the game data is not there yet (the help then says how to generate it)."""
@@ -130,7 +136,7 @@ def make_problem(a, T, M=None):
         sys.exit(str(e))
     if sum(t.slots for t in fixed) > mech['traitslots']:
         sys.exit(f"the upgrades take {sum(t.slots for t in fixed)} slots; {mech['key']} has {mech['traitslots']}")
-    keep = {'IS': ('InnerSphere', 'LosTech'), 'Clan': ('Clan',), 'all': ('InnerSphere', 'LosTech', 'Clan')}[a.tech]
+    keep = TECH[a.tech]
     excl = {x.strip() for x in a.exclude.split(',') if x.strip()}
     fixed_fx = upgrades.Effects(fixed)   # only fixed upgrades change range: auto never picks range upgrades
     pool = [w for w in W if w['techbase'] in keep and w['name'] not in excl and
