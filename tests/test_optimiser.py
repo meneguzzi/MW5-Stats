@@ -236,6 +236,48 @@ class Upgrades(unittest.TestCase):
         self.assertFalse(upgrades.covers(('Weapon.Energy',), 'Weapon.EnergyX'))
 
 
+class DataVersion(unittest.TestCase):
+    """datadir.staleness compares source.json with the pak it names (here, a small stand-in file)."""
+
+    def setUp(self):
+        import json, tempfile, time
+        from mw5opt import datadir
+        self.datadir, self.json, self.time = datadir, json, time
+        self.tmp = tempfile.TemporaryDirectory()
+        self.pak = os.path.join(self.tmp.name, 'game.pak')
+        with open(self.pak, 'wb') as f:
+            f.write(b'0' * 100)
+
+    def tearDown(self):
+        self.datadir.use(None)
+        self.tmp.cleanup()
+
+    def record(self, **changes):
+        st = os.stat(self.pak)
+        src = {'pak': self.pak, 'pak_size': st.st_size,
+               'pak_modified': self.time.strftime('%Y-%m-%d %H:%M', self.time.localtime(st.st_mtime))}
+        src.update(changes)
+        with open(os.path.join(self.tmp.name, 'source.json'), 'w') as f:
+            self.json.dump(src, f)
+        self.datadir.use(self.tmp.name)
+
+    def test_matching_pak_gives_no_warning(self):
+        self.record()
+        self.assertIsNone(self.datadir.staleness())
+
+    def test_changed_pak_gives_a_warning(self):
+        self.record(pak_size=99)
+        self.assertIn('run mw5-data again', self.datadir.staleness())
+
+    def test_unreachable_pak_gives_no_warning(self):
+        self.record(pak=os.path.join(self.tmp.name, 'missing.pak'))
+        self.assertIsNone(self.datadir.staleness())
+
+    def test_missing_record_gives_a_warning(self):
+        self.datadir.use(self.tmp.name)
+        self.assertIn('no source.json', self.datadir.staleness())
+
+
 @unittest.skipUnless(shutil.which('cbc'), 'the cbc program is not installed')
 class MilpAgreesWithSearch(unittest.TestCase):
     def test_cbc_cli_matches_python(self):
@@ -291,9 +333,15 @@ class RealData(unittest.TestCase):
         for c in weaponclass.CLASSES:
             self.assertTrue(weaponclass.members(c, W), c)
 
+    def test_every_weapon_belongs_to_a_tech_option(self):
+        from mw5opt import datadir, model
+        from mw5opt.optimize import TECH
+        datadir.use(os.environ['MW5OPT_DATA'])
+        self.assertEqual({w['techbase'] for w in model.weapons(1)[0]} - set(TECH['all']), set())
+
     def test_mad_4a(self):
-        self.assertAlmostEqual(self.best('MAD-4A', '--goal', 'alpha'), 66.0, places=2)
-        self.assertAlmostEqual(self.best('MAD-4A', '--goal', 'dps', '--min-range', '300'), 9.39, places=2)
+        self.assertAlmostEqual(self.best('MAD-4A', '--goal', 'alpha'), 84.0, places=2)
+        self.assertAlmostEqual(self.best('MAD-4A', '--goal', 'dps', '--min-range', '300'), 16.01, places=2)
 
 
 if __name__ == '__main__':

@@ -88,6 +88,12 @@ def report(mech, r, goal, hs_types, free, show_slots, show_traits, i, opt=None):
           f'HPS {r.build.hps:.2f};  time to overheat {"∞" if math.isinf(d) else f"{d:.1f} s"}\n')
 
 
+# --tech value -> tech bases of the game data. Arena (rapid-fire autocannons, PPC-X) and Retro (rifles, chemical
+# lasers) weapons are Inner Sphere equipment.
+_IS = ('InnerSphere', 'LosTech', 'Arena', 'Retro')
+TECH = {'IS': _IS, 'Clan': ('Clan',), 'all': _IS + ('Clan',)}
+
+
 def parser(T):
     """The command-line parser, which bench_milp.py also uses to describe its cases. T: the upgrades, or None
     when the game data is not there yet (the help then says how to generate it)."""
@@ -133,7 +139,7 @@ def make_problem(a, T, M=None):
         sys.exit(str(e))
     if sum(t.slots for t in fixed) > mech['traitslots']:
         sys.exit(f"the upgrades take {sum(t.slots for t in fixed)} slots; {mech['key']} has {mech['traitslots']}")
-    keep = {'IS': ('InnerSphere', 'LosTech'), 'Clan': ('Clan',), 'all': ('InnerSphere', 'LosTech', 'Clan')}[a.tech]
+    keep = TECH[a.tech]
     try:
         excl, excl_labels = weaponclass.resolve(a.exclude, W)
     except ValueError as e:
@@ -215,6 +221,12 @@ def main(argv=None):
     except backend.BackendUnavailable as e:
         sys.exit(f'--solver {a.solver}: {e}')
     free = free_tonnage(mech, a.armor)
+    warning = datadir.staleness()
+    if warning:
+        print(f'warning: {warning}', file=sys.stderr)
+    src = datadir.source()
+    if src:
+        print(f"game data: pak of {src.get('pak_modified', '?')}, read on {src.get('generated', '?')}")
     print(f"{mech['name']}: {mech['tons']} t, base {mech['basetons']} t, {a.armor:.0%} armor -> {free:.2f} t free; "
           f"heat cap {mech['heatcap']}, cooling {mech['cooling']}, chassis heat sinks {HS_NAME.get(mech['heatsink'])}, "
           f"{mech['slots']} equipment slots, {mech['traitslots']} upgrade slots; hardpoints {mech['hardpoints']}")

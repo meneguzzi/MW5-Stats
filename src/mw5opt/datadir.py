@@ -41,3 +41,38 @@ def path(name):
             f'{p} not found. Generate the game data first with `mw5-data` (it reads your installed copy of '
             f'MechWarrior 5: Mercenaries), or point --data / MW5OPT_DATA to an existing data folder.')
     return p
+
+
+def source():
+    """The record mw5-data wrote about the pak it read (source.json), or None when there is none."""
+    import json
+    p = os.path.join(get(), 'source.json')
+    try:
+        with open(p) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def staleness(src=None):
+    """A warning when the data may not match the installed game, else None. The data is stale when the
+    pak that mw5-data read has a different size or date now; when that pak is not reachable (e.g. an
+    unmounted drive), or the data has no source.json, we cannot tell, and say so only in the second case."""
+    import time
+    src = source() if src is None else src
+    if not src:
+        return ('this data folder records no game version (no source.json); run mw5-data again to record it '
+                'and check that the data matches your game')
+    try:
+        st = os.stat(src['pak'])
+    except (OSError, KeyError, TypeError):
+        return None
+    now = time.strftime('%Y-%m-%d %H:%M', time.localtime(st.st_mtime))
+    changes = []
+    if now != src.get('pak_modified'):
+        changes.append(f"pak dated {src.get('pak_modified')} then, {now} now")
+    if st.st_size != src.get('pak_size'):
+        changes.append(f"pak size {src.get('pak_size')} bytes then, {st.st_size} now")
+    if changes:
+        return f"the game has changed since this data was generated ({'; '.join(changes)}); run mw5-data again to update it"
+    return None
