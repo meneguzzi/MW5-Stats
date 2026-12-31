@@ -54,6 +54,55 @@ class HeatModel(unittest.TestCase):
         self.assertFalse(loadout.alpha_fireable(30, 30))
 
 
+class WeaponSelection(unittest.TestCase):
+    """Which weapon assets model.weapons turns into records, on a made-up data folder."""
+
+    @staticmethod
+    def asset(key, damage, quirk=0):
+        return {'Asset': {
+            '_class': 'MWTraceWeaponDataAsset', 'Stats': {'KeyName': key}, 'Tonnage': 1,
+            'TechBase': {'TagName': 'TechBase.InnerSphere'},
+            'WeaponSlotTypeAssetId': {'Id': {'PrimaryAssetName': 'Test_SlotType'}},
+            'StatsData': {'Cooldown': 1, 'Trace': {'DamageOverDuration': damage}},
+            'QuirkSet': {'QuirkList': [{'Quirk': 'DamagePercentage_Quirk_C', 'Value': quirk}] if quirk else []}}}
+
+    def setUp(self):
+        import json, tempfile
+        from mw5opt import datadir
+        self.datadir = datadir
+        self.tmp = tempfile.TemporaryDirectory()
+        data = {
+            'weapons.json': {
+                'Weapons/Plain': self.asset('Plain', 10),
+                'Weapons/Plain_Lvl3': self.asset('Plain', 10, 0.1),
+                'Weapons/Shot': self.asset('Shot_Cluster', 20),          # file name differs from the key
+                'Weapons/Shot_LvL3': self.asset('Shot_Cluster', 20, 0.5),  # its tier file follows the file name
+                'Weapons/APlain_Vehicle': self.asset('Plain', 99),        # copy that shares a key, sorted first
+            },
+            'slottypes.json': {'Slots/Test': {'Test_SlotType': {
+                '_class': 'MWSlotTypeDataAsset', 'SlotName': 'Medium Energy', 'SlotSize': 1}}},
+            'ammo.json': {},
+        }
+        for name, content in data.items():
+            with open(os.path.join(self.tmp.name, name), 'w') as f:
+                json.dump(content, f)
+        datadir.use(self.tmp.name)
+
+    def tearDown(self):
+        self.datadir.use(None)
+        self.tmp.cleanup()
+
+    def damage(self, tier):
+        from mw5opt import model
+        return {w['name']: round(w['dmg'], 6) for w in model.weapons(tier)[0]}
+
+    def test_every_base_asset_gives_one_record(self):
+        self.assertEqual(self.damage(1), {'Plain': 10, 'Shot_Cluster': 20})
+
+    def test_tier_files_follow_the_base_file_name(self):
+        self.assertEqual(self.damage(3), {'Plain': 11, 'Shot_Cluster': 30})
+
+
 class ShotgunWeapons(unittest.TestCase):
     def test_heat_is_per_firing_and_damage_per_pellet(self):
         # a one-firing, 8-pellet shot (like the PPC-X): 8 x 3 damage, but the heat of one firing
