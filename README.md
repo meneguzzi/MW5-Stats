@@ -23,6 +23,7 @@ If it does not find the game, give it the data file with `mw5-data --pak PATH`, 
 It reads that file without changing it, extracts about 5,000 data assets into a temporary folder, decodes them, and removes the folder, all in a few seconds.
 It writes the decoded data, about 40 MB, to `%LOCALAPPDATA%\mw5opt` on Windows, `~/Library/Application Support/mw5opt` on macOS and `~/.local/share/mw5opt` elsewhere; `--data DIR` or the `MW5OPT_DATA` environment variable choose another folder.
 It reads the Steam and Epic releases, whose data file is an unencrypted Unreal Engine 4 pak (version 11), and we have not tested other releases.
+`mw5-data` also records the date and size of the data file it read, so `mw5-optimize` shows which game version its data comes from and warns when the game has changed since, for example after a patch; run `mw5-data` again to update the data.
 
 ## Usage
 

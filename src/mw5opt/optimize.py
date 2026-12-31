@@ -206,6 +206,12 @@ def main(argv=None):
     except backend.BackendUnavailable as e:
         sys.exit(f'--solver {a.solver}: {e}')
     free = free_tonnage(mech, a.armor)
+    warning = datadir.staleness()
+    if warning:
+        print(f'warning: {warning}', file=sys.stderr)
+    src = datadir.source()
+    if src:
+        print(f"game data: pak of {src.get('pak_modified', '?')}, read on {src.get('generated', '?')}")
     print(f"{mech['name']}: {mech['tons']} t, base {mech['basetons']} t, {a.armor:.0%} armor -> {free:.2f} t free; "
           f"heat cap {mech['heatcap']}, cooling {mech['cooling']}, chassis heat sinks {HS_NAME.get(mech['heatsink'])}, "
           f"{mech['slots']} equipment slots, {mech['traitslots']} upgrade slots; hardpoints {mech['hardpoints']}")

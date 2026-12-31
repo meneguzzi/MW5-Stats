@@ -9,7 +9,7 @@ A security problem is, for example, a crafted pak or asset that makes `mw5-data`
 
 ## Reporting a vulnerability
 
-Open a [GitHub issue](../../issues/new) with a description and, if possible, a minimal reproduction.
+Open a [GitHub issue](https://github.com/meneguzzi/MW5-Stats/issues/new/choose) with a description and, if possible, a minimal reproduction.
 If public disclosure before a fix would be risky, say so at the top of the issue and keep technical details minimal until a maintainer responds.
 Expect an acknowledgement within a few days, since we maintain this small project alongside other work.
 
