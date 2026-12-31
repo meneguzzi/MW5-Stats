@@ -7,7 +7,7 @@ name = "mw5opt"
 version = "0.1.0"
 description = "Loadout optimiser for MechWarrior 5: Mercenaries, built on data read from your own copy of the game"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.11"
 license = { text = "GPL-3.0-or-later" }
 authors = [{ name = "Felipe Meneguzzi", email = "felipe.meneguzzi@gmail.com" }]
 keywords = ["mechwarrior", "battletech", "optimisation", "loadout"]
