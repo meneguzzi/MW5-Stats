@@ -1,3 +1,4 @@
+<!-- markdownlint-disable-next-line MD041 -->
 ## What this changes and why
 
 <!-- One or two sentences: what was wrong or missing, and what this does about it. Add "Closes #N" if it fixes an issue. -->

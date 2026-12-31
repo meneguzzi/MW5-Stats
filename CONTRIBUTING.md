@@ -15,15 +15,22 @@ Every report needs the game version, since patches change the data.
 ## Before you open a pull request
 
 1. Reproduce the problem on real game data if you can, and say which mech, options and game version you used. A fix that you checked only on made-up data is weaker evidence, so say if that is all you have.
+
 2. Run the tests, and add a test on made-up data (`tests/fixtures.py`) for the behaviour you fixed or added:
+
    ```sh
    PYTHONPATH=src:tests python3 -m unittest discover -s tests
    MW5OPT_DATA=/path/to/data PYTHONPATH=src:tests python3 -m unittest discover -s tests   # also checks real data
    ```
+
 3. Put a fix to how the game behaves in the model (`loadout.py`, `heatsinks.py`, `traits.py`, `model.py`), so that every solver gets it.
+
 4. If your change alters results, list the cases that changed, with old and new values, and say why the new ones are right. The cases in `tools/bench_milp.py --cases all` and the README's examples cover the main goals.
+
 5. Keep the change to one problem. No unrelated reformatting, renames, or cleanup on the way; mention anything else you noticed in the pull request instead.
+
 6. Never include game data, extracted assets, or material from other sources, such as copies of wiki pages or community spreadsheets. The repository must stay publishable.
+
 7. Keep the package on the Python standard library. A solver that needs another package goes in its own module, which the package imports only when the user chooses that solver, and declares the package as an optional extra in `pyproject.toml`.
 
 The pull request template asks for this evidence, so keep its headings and fill them in.
