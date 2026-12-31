@@ -53,6 +53,7 @@ Every solver returns `search.Result` records that the same Python model scores, 
 
 Cooked assets omit any property equal to its class default, so a missing field means the default (usually 0 or false), and an upgrade's value may appear only in its class asset's `Default__<Class>_C` export.
 Distances in the assets are in centimetres.
+An `IntroDate` counts ticks of 100 ns from 1 January of year 1 (`model.intro_year`); weapons and heat sinks have one, and `heatsinks.HS_YEAR` holds the years of the latter.
 
 ## Extending
 

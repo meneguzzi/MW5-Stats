@@ -103,6 +103,43 @@ class WeaponSelection(unittest.TestCase):
         self.assertEqual(self.damage(3), {'Plain': 11, 'Shot_Cluster': 30})
 
 
+class AvailabilityYear(unittest.TestCase):
+    def test_intro_date_counts_ticks_from_year_one(self):
+        from mw5opt import model
+        self.assertEqual(model.intro_year(725493888000000000), 2300)   # the Medium Laser's IntroDate
+        self.assertEqual(model.intro_year(0), None)
+        self.assertEqual(model.intro_year(None), None)
+
+    def test_filter_keeps_the_year_itself_and_undated_weapons(self):
+        from mw5opt.optimize import in_year
+        self.assertTrue(in_year({'year': 3037}, 3037))
+        self.assertFalse(in_year({'year': 3037}, 3036))
+        self.assertTrue(in_year({'year': None}, 3000))
+        self.assertTrue(in_year({'year': 3037}, None))
+
+    def types(self, arg, year, chassis='Double'):
+        return heatsinks.available_types(arg, heatsinks.heatsink_types(arg, chassis), year)
+
+    def test_asking_for_double_heat_sinks_before_they_exist_is_an_error(self):
+        for arg in ('double', 'clan-double', 'single,double', 'chassis'):
+            with self.assertRaisesRegex(ValueError, '3040', msg=arg):
+                self.types(arg, 3039)
+
+    def test_double_heat_sinks_are_allowed_from_their_year(self):
+        self.assertEqual(self.types('double', 3040), ['Double'])
+        self.assertEqual(self.types('single,double', 3050), ['Single', 'Double'])
+        self.assertEqual(self.types('double', None), ['Double'])
+
+    def test_mixed_heat_sinks_use_what_the_year_offers(self):
+        for chassis in ('Single', 'Double', 'Double.Clan'):
+            self.assertEqual(self.types('mixed', 3039, chassis), ['Single'])
+        self.assertEqual(self.types('mixed', 3040), ['Single', 'Double'])
+
+    def test_single_heat_sinks_are_always_allowed(self):
+        self.assertEqual(self.types('single', 3025), ['Single'])
+        self.assertEqual(self.types('chassis', 3025, chassis='Single'), ['Single'])
+
+
 class ShotgunWeapons(unittest.TestCase):
     def test_heat_is_per_firing_and_damage_per_pellet(self):
         # a one-firing, 8-pellet shot (like the PPC-X): 8 x 3 damage, but the heat of one firing

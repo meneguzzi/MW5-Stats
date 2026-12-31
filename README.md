@@ -37,6 +37,9 @@ mw5-optimize --list mechs marauder                # find a mech's code; also --l
 
 You can name a mech by its variant code (`MAD-4A`) or its full name (`MARAUDER II MAD-4A`), in any letter case.
 Further options set the Inner Sphere weapon tier (`--tier 0-5`, default 1), restrict the weapons (`--tech IS|Clan|all`, `--exclude Flamer,MachineGun`, `--min-range`), and set the minimum armor (`--armor 0.8` reserves 80% of max armor), the minutes of ammunition to carry (`--ammo-minutes 2`), whether equipment slots count (`--no-slots` ignores them), which heat sinks to use (`--heatsinks`), and how many builds to list (`--top N`); `mw5-optimize --help` lists them all.
+`--year 3025` leaves out the weapons and heat sinks that the game introduces after that year, so that a build fits a point in the campaign; double heat sinks, for example, appear in 3040.
+Before that year `--heatsinks mixed` uses single heat sinks only, and asking for doubles explicitly, as in `--heatsinks double`, is an error.
+The game data gives no date for mechs or upgrades, and dates most Clan weapons to 2300, long before a player can find them, so `--year` does not restrict those.
 
 The *alpha strike* is the damage of firing every weapon once, and the optimiser only accepts volleys whose heat stays below the mech's heat capacity.
 *Sustained DPS* is the all-out DPS times the fraction of time the mech can fire when it shoots until it reaches its heat capacity and then waits to cool down completely.

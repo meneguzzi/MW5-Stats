@@ -2,7 +2,7 @@
 
   mw5-optimize MECH [--goal alpha|dps|pareto|alpha+hp|dps+hp|pareto+hp] [--tech IS|Clan|all]
                [--tier 0-5] [--armor 1.0] [--ammo-minutes 3] [--top 5] [--no-slots]
-               [--min-range METRES] [--exclude NAME,NAME]
+               [--min-range METRES] [--exclude NAME,NAME] [--year YEAR]
                [--heatsinks mixed|chassis|single|double|clan-double|TYPE,TYPE]
                [--traits [auto | UPGRADE,UPGRADE[,auto]]] [--fill STEPS] [--solver NAME] [--data DIR]
   mw5-optimize --list mechs|weapons|upgrades [FILTER]
@@ -46,7 +46,7 @@ from . import datadir
 from . import model
 from . import traits as upgrades
 from .loadout import time_to_overheat, free_tonnage
-from .heatsinks import HS_NAME, LOC_ABBR, heatsink_types, layout
+from .heatsinks import HS_NAME, LOC_ABBR, heatsink_types, available_types, layout
 from .goals import GOALS
 from . import backend
 from . import fill as filling
@@ -106,6 +106,8 @@ def parser(T):
     ap.add_argument('--no-slots', action='store_true')
     ap.add_argument('--min-range', type=float, default=0, help='drop weapons with max range below this (m)')
     ap.add_argument('--exclude', default='', help='comma-separated weapon names to leave out')
+    ap.add_argument('--year', type=int, help='leave out weapons and heat sinks that the game data introduces after '
+                    'this year, e.g. 3025 (mechs and upgrades have no date in the data)')
     ap.add_argument('--heatsinks', default='mixed',
                     help='mixed | chassis | single | double | clan-double | comma list, e.g. single,double')
     ap.add_argument('--solver', default='python', choices=list(backend.BACKENDS),
@@ -132,16 +134,26 @@ def make_problem(a, T, M=None):
         sys.exit(f"the upgrades take {sum(t.slots for t in fixed)} slots; {mech['key']} has {mech['traitslots']}")
     keep = {'IS': ('InnerSphere', 'LosTech'), 'Clan': ('Clan',), 'all': ('InnerSphere', 'LosTech', 'Clan')}[a.tech]
     excl = {x.strip() for x in a.exclude.split(',') if x.strip()}
+    available = [w for w in W if in_year(w, a.year)]
     fixed_fx = upgrades.Effects(fixed)   # only fixed upgrades change range: auto never picks range upgrades
-    pool = [w for w in W if w['techbase'] in keep and w['name'] not in excl and
+    pool = [w for w in available if w['techbase'] in keep and w['name'] not in excl and
             model.with_quirks(w, fixed_fx.weapon_quirks(w['tag']))['maxrange'] >= a.min_range]
     try:
         hs_types = heatsink_types(a.heatsinks, mech['heatsink'])
     except KeyError as e:
         sys.exit(f'unknown heat sink type {e}; use single, double, clan-double, mixed or chassis')
+    try:
+        hs_types = available_types(a.heatsinks, hs_types, a.year)
+    except ValueError as e:
+        sys.exit(f'--heatsinks {a.heatsinks}: {e}')
     goal = GOALS[a.goal]
     problem = backend.Problem(mech, pool, goal, hs_types, a.armor, a.ammo_minutes, not a.no_slots, T, fixed, auto, a.top)
     return problem, W, excl
+
+
+def in_year(w, year):
+    """Whether weapon record w is available in `year`; no year, or a weapon without a date, passes."""
+    return year is None or w['year'] is None or w['year'] <= year
 
 
 def find_mech(M, query):
@@ -172,7 +184,7 @@ def list_data(what, filt, T):
     W, _ = model.weapons(1)
     for w in sorted(W, key=lambda w: (w['type'], w['size'], w['name'])):
         line = (f"{w['name']:28} {w['display']:32} {w['type']:9} {w['size']:2} {w['tons']:>5g} t  "
-                f"{w['techbase']:11} {w['maxrange']:>5.0f} m")
+                f"{w['techbase']:11} {w['maxrange']:>5.0f} m  {w['year'] or '-'}")
         if f in line.upper():
             print(line)
 
@@ -217,7 +229,7 @@ def main(argv=None):
           + ('chosen by the optimiser' if auto else ''))
     print(f'goal: {goal.name} ({goal.help}); tech: {a.tech}, IS weapons tier {a.tier}'
           + (f' (tier 1 for {fallback})' if fallback else '') + f', ammo for {a.ammo_minutes:g} min, '
-          f'min range {a.min_range:g} m' + (f', excluding {sorted(excl)}' if excl else '') + f'; upgrades: {up}; '
+          f'min range {a.min_range:g} m' + (f', excluding {sorted(excl)}' if excl else '') + (f', equipment of {a.year} or earlier' if a.year is not None else '') + f'; upgrades: {up}; '
           f'solver: {a.solver}\n')
     try:
         steps = filling.parse(a.fill)

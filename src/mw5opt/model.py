@@ -2,7 +2,7 @@
 
 `write_summary()` also writes model.json, the flattened records, into the data folder; `mw5-data` calls it.
 """
-import os, re, json, collections
+import os, re, json, collections, datetime
 
 from . import datadir
 LOCS = ['Head', 'CenterTorso', 'LeftTorso', 'RightTorso', 'LeftArm', 'RightArm', 'LeftLeg', 'RightLeg']
@@ -123,6 +123,13 @@ def mechs():
 
 # ------------------------------------------------------------------- weapons
 TIER_FILE = re.compile(r'_lvl\d+$', re.I)
+
+
+def intro_year(ticks):
+    """The year of an asset's IntroDate, which counts 100 ns ticks from 1 January of year 1; None without one."""
+    if not ticks:
+        return None
+    return (datetime.datetime(1, 1, 1) + datetime.timedelta(microseconds=ticks // 10)).year
 QUIRK_FIELDS = {'DamagePercentage_Quirk_C': 'dmg', 'HeatGeneratedPercentage_Quirk_C': 'heat',
                 'CooldownPercentage_Quirk_C': 'cd', 'RangePercentage_Quirk_C': 'range',
                 'SpeedPercentage_Quirk_C': 'speed', 'DurationPercentage_Quirk_C': 'dur',
@@ -210,7 +217,7 @@ def weapons(tier=1):
         w = {'name': key, 'kind': cls, 'type': slot['type'], 'size': slot['size'], 'tier': got_tier,
              'tag': (e.get('WeaponType') or {}).get('TagName', ''),
              'tons': e.get('Tonnage', 0), 'cbill': (sd.get('CBillBaseValueBigInt') or {}).get('Value', 0),
-             'techbase': techbase,
+             'techbase': techbase, 'year': intro_year(e.get('IntroDate')),
              'source': source_of(path), 'display': e.get('Name', key),
              'quirks': ', '.join((f'{k}{v:+.2f}s' if k == 'cd_s' else f'{k}{v:+.0%}') for k, v in sorted(q.items()) if v)}
         tag = (sd.get('AmmoType') or {}).get('TagName')
