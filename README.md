@@ -8,7 +8,7 @@ Thus, we read the data directly from the player's own copy of the game and searc
 This repository contributes two tools.
 First, `mw5-data` finds the game's data file, reads the mech, weapon and upgrade data out of it, and stores it as JSON on the player's machine.
 Second, `mw5-optimize` finds, for a given mech, the build with the highest alpha strike or sustained DPS, or the whole trade-off between the two, optionally with mech upgrades and with armor as a further objective.
-Both need only Python 3.9 or later and its standard library.
+Both need only Python 3.11 or later and its standard library.
 The repository contains no game data, and every user generates it from a copy of the game they own.
 
 ## Installation

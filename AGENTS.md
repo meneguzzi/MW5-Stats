@@ -7,7 +7,7 @@ This file guides people and coding agents who use, change or contribute to `mw5o
 
 - Never commit game data. The decoded data (`gamedata/`, or any folder `mw5-data` writes), extracted assets, and anything copied from the game's files stay on the machine that generated them. Tests use the made-up data in `tests/fixtures.py`.
 - Never commit material we do not own: community spreadsheets, copies of Sarna.net pages, or screenshots of the game.
-- The package runs on the Python standard library alone (Python 3.9 or later). A solver that needs another package lives in its own module, which the package imports only when the user chooses that solver, and declares the package as an optional extra in `pyproject.toml`.
+- The package runs on the Python standard library alone (Python 3.11 or later). A solver that needs another package lives in its own module, which the package imports only when the user chooses that solver, and declares the package as an optional extra in `pyproject.toml`.
 - The code only ever reads the game's pak file, and nothing may open it for writing.
 
 ## Layout
@@ -70,7 +70,7 @@ MW5OPT_DATA=gamedata PYTHONPATH=src:tests python3 -m unittest discover -s tests 
 The tests compare the dynamic programme with brute force on made-up mechs, and the `cbc-cli` solver with the dynamic programme when the `cbc` program is on the PATH.
 For a change to the model or a solver, also run the cases in `tools/bench_milp.py --cases all` (or the examples in the README) before and after the change, and report which results moved and why.
 For a change to the data extraction, generate a fresh data folder with `mw5-data --data SCRATCH`, compare it with the previous one, and report the game version, that is, the date of the pak file, which `mw5-data` writes to `source.json`.
-GitHub Actions runs the unit tests on Python 3.9, 3.11 and 3.13 for every push and pull request.
+GitHub Actions runs the unit tests on Python 3.11 and 3.13 for every push and pull request.
 When a commit changes no code, such as one that only edits documentation, the issue forms or `.gitignore`, add `[skip ci]` to its commit message, so that GitHub Actions does not run the tests for it.
 
 ## Contributing
