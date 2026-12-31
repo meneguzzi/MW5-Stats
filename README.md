@@ -36,7 +36,8 @@ mw5-optimize --list mechs marauder                # find a mech's code; also --l
 ```
 
 You can name a mech by its variant code (`MAD-4A`) or its full name (`MARAUDER II MAD-4A`), in any letter case.
-Further options set the Inner Sphere weapon tier (`--tier 0-5`, default 1), restrict the weapons (`--tech IS|Clan|all`, `--exclude Flamer,MachineGun`, `--min-range`), and set the minimum armor (`--armor 0.8` reserves 80% of max armor), the minutes of ammunition to carry (`--ammo-minutes 2`), whether equipment slots count (`--no-slots` ignores them), which heat sinks to use (`--heatsinks`), and how many builds to list (`--top N`); `mw5-optimize --help` lists them all.
+Further options set the Inner Sphere weapon tier (`--tier 0-5`, default 1), restrict the weapons (`--tech IS|Clan|all`, `--exclude`, `--min-range`), and set the minimum armor (`--armor 0.8` reserves 80% of max armor), the minutes of ammunition to carry (`--ammo-minutes 2`), whether equipment slots count (`--no-slots` ignores them), which heat sinks to use (`--heatsinks`), and how many builds to list (`--top N`); `mw5-optimize --help` lists them all.
+`--exclude` takes weapon names and classes of weapons in any mix, e.g. `--exclude lrm,srm,mrm,pulse,MachineGun`, and `mw5-optimize --list classes` shows every class and the weapons it covers.
 
 The *alpha strike* is the damage of firing every weapon once, and the optimiser only accepts volleys whose heat stays below the mech's heat capacity.
 *Sustained DPS* is the all-out DPS times the fraction of time the mech can fire when it shoots until it reaches its heat capacity and then waits to cool down completely.
