@@ -101,6 +101,7 @@ Finally, the game data does not say how upgrade bonuses combine, so we assume th
 We cross-checked the decoded data against [Sarna.net](https://www.sarna.net/wiki/MechWarrior_5:_Mercenaries).
 Hardpoint type and size counts match for 600 of the 615 variants that appear in both sources, and free tonnage at max armor matches for 620 of 630, where most of the remainder are mechs with built-in equipment that the base tonnage does not count.
 The number of upgrade slots matches for every one of the 523 variants we could pair by name.
+For the LB-X autocannons and the PPC-X, which fire several pellets per shot, damage, heat and cooldown match Sarna.net's values, with heat counted once per shot and damage per pellet.
 The examples in this README use the game data after the patch of 27 October 2026.
 
 ## Development
