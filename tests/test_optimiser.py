@@ -103,6 +103,44 @@ class WeaponSelection(unittest.TestCase):
         self.assertEqual(self.damage(3), {'Plain': 11, 'Shot_Cluster': 30})
 
 
+class WeaponClasses(unittest.TestCase):
+    W = [{'name': n, 'tag': t} for n, t in (
+        ('LRM10', 'Weapon.Missile.LRM.LRM10'), ('LRM10_Artemis', 'Weapon.ArtemisMissile.LRM.LRM10'),
+        ('SRM2', 'Weapon.Missile.SRM.SRM2'), ('Flamer', 'Weapon.Energy.Flamer'),
+        ('C-Flamer', 'Weapon.Energy.Flamer.Clan'), ('MediumPulseLaser', 'Weapon.Energy.Laser.Pulse.Medium'),
+        ('MediumXPulseLaser', 'Weapon.Energy.Laser.Pulse.Medium.XPulse'),
+        ('MediumLaser', 'Weapon.Energy.Laser.Standard.Medium'))]
+
+    def resolve(self, arg):
+        from mw5opt import weaponclass
+        return weaponclass.resolve(arg, self.W)[0]
+
+    def test_a_class_covers_both_missile_trees(self):
+        self.assertEqual(self.resolve('LRM'), {'LRM10', 'LRM10_Artemis'})
+
+    def test_spelling_of_a_class_does_not_matter(self):
+        for item in ('PulseLaser', 'pulse', 'pulse-lasers', 'PULSE_LASER'):
+            self.assertEqual(self.resolve(item), {'MediumPulseLaser', 'MediumXPulseLaser'}, item)
+
+    def test_tech_base_classes(self):
+        from mw5opt import weaponclass
+        W = [{'name': 'HeavyRifle', 'tag': 'Weapon.Ballistic.Rifle.HeavyRifle', 'techbase': 'Retro'},
+             {'name': 'PPC', 'tag': 'Weapon.Energy.ParticleCannon.PPC', 'techbase': 'InnerSphere'}]
+        self.assertEqual(weaponclass.resolve('retro', W)[0], {'HeavyRifle'})
+
+    def test_an_exact_weapon_name_comes_before_a_class(self):
+        self.assertEqual(self.resolve('Flamer'), {'Flamer'})
+        self.assertEqual(self.resolve('flamer'), {'Flamer', 'C-Flamer'})
+
+    def test_names_and_classes_combine(self):
+        self.assertEqual(self.resolve('srm, mediumlaser ,'), {'SRM2', 'MediumLaser'})
+        self.assertEqual(self.resolve(''), set())
+
+    def test_an_unknown_item_is_an_error(self):
+        with self.assertRaisesRegex(ValueError, 'Bogus'):
+            self.resolve('lrm,Bogus')
+
+
 class ShotgunWeapons(unittest.TestCase):
     def test_heat_is_per_firing_and_damage_per_pellet(self):
         # a one-firing, 8-pellet shot (like the PPC-X): 8 x 3 damage, but the heat of one firing
@@ -284,6 +322,16 @@ class RealData(unittest.TestCase):
                 keys.add((e.get('Stats') or {}).get('KeyName'))
         modelled = {w['name'] for w in model.weapons(1)[0]}
         self.assertEqual(keys - modelled, set())
+
+    def test_every_weapon_belongs_to_a_specific_class(self):
+        from mw5opt import datadir, model, weaponclass
+        datadir.use(os.environ['MW5OPT_DATA'])
+        W = model.weapons(1)[0]
+        wide = ('energy', 'ballistic', 'missile', 'laser', 'autocannon')
+        found = set().union(*(weaponclass.members(c, W) for c in weaponclass.CLASSES if c not in wide))
+        self.assertEqual({w['name'] for w in W} - found, set())
+        for c in weaponclass.CLASSES:
+            self.assertTrue(weaponclass.members(c, W), c)
 
     def test_every_weapon_belongs_to_a_tech_option(self):
         from mw5opt import datadir, model

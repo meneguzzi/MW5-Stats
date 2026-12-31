@@ -21,6 +21,7 @@ This file guides people and coding agents who use, change or contribute to `mw5o
 | `src/mw5opt/loadout.py` | Weapon metrics per trigger pull, the heat model (`sustained_dps`, `time_to_overheat`, `alpha_fireable`), hardpoint fitting. |
 | `src/mw5opt/heatsinks.py` | Heat-sink types and their placement in engine slots and locations. |
 | `src/mw5opt/traits.py` | Mech upgrades: mnemonics, effects, and the upgrades relevant to a build. |
+| `src/mw5opt/weaponclass.py` | Classes of weapons, defined by the game's weapon tags, for `--exclude` and `--list classes`. |
 | `src/mw5opt/goals.py` | The goals (`alpha`, `dps`, `pareto`, and each with `+hp`). |
 | `src/mw5opt/fill.py` | Spends the spare tonnage of the builds a solver chose (`--fill`). |
 | `src/mw5opt/backend.py`, `search.py`, `milp*.py` | The solvers behind `--solver`: the dynamic programme (`python`) and the mixed-integer programmes (`cbc`, `highs`, `cbc-cli`). |
