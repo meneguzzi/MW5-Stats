@@ -1,0 +1,3 @@
+# Markdown in this repository puts one sentence per line, so line length is not limited.
+[global]
+disable = ["MD013"]

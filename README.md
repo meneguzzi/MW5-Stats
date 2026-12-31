@@ -23,6 +23,7 @@ If it does not find the game, give it the data file with `mw5-data --pak PATH`, 
 It reads that file without changing it, extracts about 5,000 data assets into a temporary folder, decodes them, and removes the folder, all in a few seconds.
 It writes the decoded data, about 40 MB, to `%LOCALAPPDATA%\mw5opt` on Windows, `~/Library/Application Support/mw5opt` on macOS and `~/.local/share/mw5opt` elsewhere; `--data DIR` or the `MW5OPT_DATA` environment variable choose another folder.
 It reads the Steam and Epic releases, whose data file is an unencrypted Unreal Engine 4 pak (version 11), and we have not tested other releases.
+`mw5-data` also records the date and size of the data file it read, so `mw5-optimize` shows which game version its data comes from and warns when the game has changed since, for example after a patch; run `mw5-data` again to update the data.
 
 ## Usage
 
@@ -36,7 +37,9 @@ mw5-optimize --list mechs marauder                # find a mech's code; also --l
 ```
 
 You can name a mech by its variant code (`MAD-4A`) or its full name (`MARAUDER II MAD-4A`), in any letter case.
-Further options set the Inner Sphere weapon tier (`--tier 0-5`, default 1), restrict the weapons (`--tech IS|Clan|all`, `--exclude Flamer,MachineGun`, `--min-range`), and set the minimum armor (`--armor 0.8` reserves 80% of max armor), the minutes of ammunition to carry (`--ammo-minutes 2`), whether equipment slots count (`--no-slots` ignores them), which heat sinks to use (`--heatsinks`), and how many builds to list (`--top N`); `mw5-optimize --help` lists them all.
+Further options set the Inner Sphere weapon tier (`--tier 0-5`, default 1), restrict the weapons (`--tech IS|Clan|all`, `--exclude`, `--min-range`), and set the minimum armor (`--armor 0.8` reserves 80% of max armor), the minutes of ammunition to carry (`--ammo-minutes 2`), whether equipment slots count (`--no-slots` ignores them), which heat sinks to use (`--heatsinks`), and how many builds to list (`--top N`); `mw5-optimize --help` lists them all.
+`--tech IS`, the default, covers Inner Sphere weapons, including lost technology, the Solaris arena weapons (rapid-fire autocannons and the PPC-X), and primitive ones (rifles and chemical lasers).
+`--exclude` takes weapon names and classes of weapons in any mix, e.g. `--exclude lrm,srm,mrm,pulse,MachineGun`, and `mw5-optimize --list classes` shows every class and the weapons it covers.
 `--year 3025` leaves out the weapons and heat sinks that the game introduces after that year, so that a build fits a point in the campaign; double heat sinks, for example, appear in 3040.
 A mech keeps the heat sinks it comes with, and you get the ones you ask for, as in `--heatsinks double`; the optimiser warns when either does not fit the year.
 It also warns when the mech comes with other equipment from after that year, since the mech is then probably not available yet.
@@ -46,13 +49,13 @@ The *alpha strike* is the damage of firing every weapon once, and the optimiser 
 *Sustained DPS* is the all-out DPS times the fraction of time the mech can fire when it shoots until it reaches its heat capacity and then waits to cool down completely.
 A build is *heat-neutral* when its heat per second does not exceed its cooling, so it can fire indefinitely and its sustained DPS equals its all-out DPS.
 The goal `pareto` lists the *Pareto frontier* of alpha and sustained DPS, that is, every build for which no other build has at least the same alpha and at least the same sustained DPS with one of them strictly higher.
-For the MAD-4A with weapons reaching at least 300 m, the frontier has 24 builds, from 3 Binary Lasers and 2 Medium Pulse Lasers (66 alpha, 5.46 sustained DPS) to a medium-laser build with 18.5 alpha and 9.39 sustained DPS.
+For the MAD-4A with weapons reaching at least 300 m, the frontier has 15 builds, from 3 PPC-Xs and 2 Medium Pulse Lasers (84 alpha, 13.42 sustained DPS) to 2 PPC-Xs with more heat sinks (48 alpha, 16.01 sustained DPS).
 For the MAD-4A with Inner Sphere weapons and full armor, the single-objective goals find the following builds:
 
 | Goal | Best build | Result |
 |---|---|---|
-| Alpha | 3x Binary Laser (Blazer), 2x Medium Pulse Laser, +4 IS double heat sinks | 66 damage per volley at 47.2 heat (capacity 48), 9.4 DPS, 10 s to overheat, 2.6 sustained DPS |
-| Sustained DPS, range >= 300 m | 1x Medium Laser (Short Burst), 2x Medium Pulse Laser, 2x Medium X-Pulse Laser, +32 single and 4 IS double heat sinks | 9.39 sustained DPS (10.2 all-out), 185 s to overheat |
+| Alpha | 3x PPC-X, 2x Medium Pulse Laser, +8 single and 12 IS double heat sinks | 84 damage per volley at 26.2 heat (capacity 72), 31.9 DPS, 12 s to overheat, 13.4 sustained DPS |
+| Sustained DPS, range >= 300 m | 2x PPC-X, +23 single and 7 IS double heat sinks | 16.01 sustained DPS (19.2 all-out), 82 s to overheat |
 
 ### Heat sinks and slots
 
@@ -70,7 +73,7 @@ Once the optimiser has chosen a build, it spends the build's spare tonnage, by d
 The optimiser can also fit *mech upgrades*, the upgrade blueprints the game applies to a 'Mech's upgrade slots (5 to 10 per variant), such as Damage Tuning or Refined Armor.
 Without `--traits` it fits none.
 `--traits dmg-e2,cap1` fixes the listed upgrades, a bare `--traits` lets the optimiser choose them, and `--traits armor2,auto` fixes some and lets it choose the rest; `mw5-optimize --list upgrades` lists the mnemonics.
-When the optimiser also chooses the upgrades, the MAD-4A reaches 12.30 sustained DPS (from 9.39) and 79.2 alpha (from 66).
+When the optimiser also chooses the upgrades, the MAD-4A reaches 21.60 sustained DPS (from 16.01) and 100.8 alpha (from 84).
 Armor and structure upgrades only count towards the goals ending in `+hp`, which add protection (armor plus structure points) as a further objective and list the frontier.
 Since no build can exceed max armor, we trade armor against firepower by lowering the minimum armor and using such a goal, e.g. `--goal dps+hp --armor 0.7 --traits`.
 The optimiser still takes minutes to choose upgrades for these frontiers on the MAD-4A.
@@ -97,7 +100,7 @@ A weapon fits a hardpoint of its own type, or an Omni hardpoint, of the same siz
 The model has four known limitations, and builds that depend on them need care.
 First, it leaves out Ultra AC jamming and double-tap, the quirks of individual mechs, and the loss of damage with range.
 Second, the game lists machine-gun and flamer damage as damage over a firing duration of 0 s, and we read that figure as damage per second, following the original spreadsheet; since this remains an assumption, `--exclude` or `--min-range` give builds that do not rely on it.
-Third, we could not check the X-pulse lasers, since Sarna.net lists no values for them, and at tier 5 they dominate the sustained-DPS builds (19.03 DPS on the MAD-4A, against 14.39 without them); `--exclude SmallXPulseLaser,MediumXPulseLaser,LargeXPulseLaser` leaves them out.
+Third, we could not check the X-pulse lasers, since Sarna.net lists no values for them, and at tier 5 they are among the best weapons for sustained DPS; `--exclude SmallXPulseLaser,MediumXPulseLaser,LargeXPulseLaser` leaves them out.
 Finally, the game data does not say how upgrade bonuses combine, so we assume that they add to the weapon's tier bonuses of the same kind, and that heat capacity and cooling bonuses apply to the mech's total.
 
 ## How we checked the data

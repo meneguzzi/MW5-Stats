@@ -16,12 +16,13 @@ This file guides people and coding agents who use, change or contribute to `mw5o
 |---|---|
 | `src/mw5opt/setup_data.py` | `mw5-data`: finds the pak, extracts the assets the optimiser needs into a temporary folder, decodes them, and writes the data folder. |
 | `src/mw5opt/pak.py`, `uasset.py`, `extract.py` | Read an Unreal Engine 4 pak (version 11, unencrypted), decode cooked UE 4.26 assets with tagged properties, and group them into JSON files. `extract.EXTRACT` selects the pak entries and `extract.GROUPS` sorts them; a new group needs entries in both. |
-| `src/mw5opt/datadir.py` | The data folder: `--data`, then `MW5OPT_DATA`, then the platform's user data folder. |
+| `src/mw5opt/datadir.py` | The data folder (`--data`, then `MW5OPT_DATA`, then the platform's user data folder), and whether its data still matches the installed game: `mw5-data` records the pak's size and date in `source.json`, and `staleness()` compares them with the pak. |
 | `src/mw5opt/model.py` | Flat mech and weapon records from the decoded data, with tier and upgrade bonuses (`weapons(tier)`, `with_quirks`). |
 | `src/mw5opt/loadout.py` | Weapon metrics per trigger pull, the heat model (`sustained_dps`, `time_to_overheat`, `alpha_fireable`), hardpoint fitting. |
 | `src/mw5opt/heatsinks.py` | Heat-sink types and their placement in engine slots and locations. |
 | `src/mw5opt/traits.py` | Mech upgrades: mnemonics, effects, and the upgrades relevant to a build. |
 | `src/mw5opt/availability.py` | What `--year` leaves out, and the warnings about requests that do not fit the year. |
+| `src/mw5opt/weaponclass.py` | Classes of weapons, defined by the game's weapon tags, for `--exclude` and `--list classes`. |
 | `src/mw5opt/goals.py` | The goals (`alpha`, `dps`, `pareto`, and each with `+hp`). |
 | `src/mw5opt/fill.py` | Spends the spare tonnage of the builds a solver chose (`--fill`). |
 | `src/mw5opt/backend.py`, `search.py`, `milp*.py` | The solvers behind `--solver`: the dynamic programme (`python`) and the mixed-integer programmes (`cbc`, `highs`, `cbc-cli`). |

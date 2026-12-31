@@ -161,6 +161,44 @@ class AvailabilityYear(unittest.TestCase):
         self.assertEqual(self.warn(3049, tech='Clan'), [])
 
 
+class WeaponClasses(unittest.TestCase):
+    W = [{'name': n, 'tag': t} for n, t in (
+        ('LRM10', 'Weapon.Missile.LRM.LRM10'), ('LRM10_Artemis', 'Weapon.ArtemisMissile.LRM.LRM10'),
+        ('SRM2', 'Weapon.Missile.SRM.SRM2'), ('Flamer', 'Weapon.Energy.Flamer'),
+        ('C-Flamer', 'Weapon.Energy.Flamer.Clan'), ('MediumPulseLaser', 'Weapon.Energy.Laser.Pulse.Medium'),
+        ('MediumXPulseLaser', 'Weapon.Energy.Laser.Pulse.Medium.XPulse'),
+        ('MediumLaser', 'Weapon.Energy.Laser.Standard.Medium'))]
+
+    def resolve(self, arg):
+        from mw5opt import weaponclass
+        return weaponclass.resolve(arg, self.W)[0]
+
+    def test_a_class_covers_both_missile_trees(self):
+        self.assertEqual(self.resolve('LRM'), {'LRM10', 'LRM10_Artemis'})
+
+    def test_spelling_of_a_class_does_not_matter(self):
+        for item in ('PulseLaser', 'pulse', 'pulse-lasers', 'PULSE_LASER'):
+            self.assertEqual(self.resolve(item), {'MediumPulseLaser', 'MediumXPulseLaser'}, item)
+
+    def test_tech_base_classes(self):
+        from mw5opt import weaponclass
+        W = [{'name': 'HeavyRifle', 'tag': 'Weapon.Ballistic.Rifle.HeavyRifle', 'techbase': 'Retro'},
+             {'name': 'PPC', 'tag': 'Weapon.Energy.ParticleCannon.PPC', 'techbase': 'InnerSphere'}]
+        self.assertEqual(weaponclass.resolve('retro', W)[0], {'HeavyRifle'})
+
+    def test_an_exact_weapon_name_comes_before_a_class(self):
+        self.assertEqual(self.resolve('Flamer'), {'Flamer'})
+        self.assertEqual(self.resolve('flamer'), {'Flamer', 'C-Flamer'})
+
+    def test_names_and_classes_combine(self):
+        self.assertEqual(self.resolve('srm, mediumlaser ,'), {'SRM2', 'MediumLaser'})
+        self.assertEqual(self.resolve(''), set())
+
+    def test_an_unknown_item_is_an_error(self):
+        with self.assertRaisesRegex(ValueError, 'Bogus'):
+            self.resolve('lrm,Bogus')
+
+
 class ShotgunWeapons(unittest.TestCase):
     def test_heat_is_per_firing_and_damage_per_pellet(self):
         # a one-firing, 8-pellet shot (like the PPC-X): 8 x 3 damage, but the heat of one firing
@@ -256,6 +294,48 @@ class Upgrades(unittest.TestCase):
         self.assertFalse(upgrades.covers(('Weapon.Energy',), 'Weapon.EnergyX'))
 
 
+class DataVersion(unittest.TestCase):
+    """datadir.staleness compares source.json with the pak it names (here, a small stand-in file)."""
+
+    def setUp(self):
+        import json, tempfile, time
+        from mw5opt import datadir
+        self.datadir, self.json, self.time = datadir, json, time
+        self.tmp = tempfile.TemporaryDirectory()
+        self.pak = os.path.join(self.tmp.name, 'game.pak')
+        with open(self.pak, 'wb') as f:
+            f.write(b'0' * 100)
+
+    def tearDown(self):
+        self.datadir.use(None)
+        self.tmp.cleanup()
+
+    def record(self, **changes):
+        st = os.stat(self.pak)
+        src = {'pak': self.pak, 'pak_size': st.st_size,
+               'pak_modified': self.time.strftime('%Y-%m-%d %H:%M', self.time.localtime(st.st_mtime))}
+        src.update(changes)
+        with open(os.path.join(self.tmp.name, 'source.json'), 'w') as f:
+            self.json.dump(src, f)
+        self.datadir.use(self.tmp.name)
+
+    def test_matching_pak_gives_no_warning(self):
+        self.record()
+        self.assertIsNone(self.datadir.staleness())
+
+    def test_changed_pak_gives_a_warning(self):
+        self.record(pak_size=99)
+        self.assertIn('run mw5-data again', self.datadir.staleness())
+
+    def test_unreachable_pak_gives_no_warning(self):
+        self.record(pak=os.path.join(self.tmp.name, 'missing.pak'))
+        self.assertIsNone(self.datadir.staleness())
+
+    def test_missing_record_gives_a_warning(self):
+        self.datadir.use(self.tmp.name)
+        self.assertIn('no source.json', self.datadir.staleness())
+
+
 @unittest.skipUnless(shutil.which('cbc'), 'the cbc program is not installed')
 class MilpAgreesWithSearch(unittest.TestCase):
     def test_cbc_cli_matches_python(self):
@@ -309,9 +389,25 @@ class RealData(unittest.TestCase):
         self.assertLessEqual(max(availability.stock_years(M['AS7-D-H']).values()), 3061)
         self.assertLessEqual(max(availability.stock_years(M['MAD-3R']).values()), 3025)   # a 3025-era mech
 
+    def test_every_weapon_belongs_to_a_specific_class(self):
+        from mw5opt import datadir, model, weaponclass
+        datadir.use(os.environ['MW5OPT_DATA'])
+        W = model.weapons(1)[0]
+        wide = ('energy', 'ballistic', 'missile', 'laser', 'autocannon')
+        found = set().union(*(weaponclass.members(c, W) for c in weaponclass.CLASSES if c not in wide))
+        self.assertEqual({w['name'] for w in W} - found, set())
+        for c in weaponclass.CLASSES:
+            self.assertTrue(weaponclass.members(c, W), c)
+
+    def test_every_weapon_belongs_to_a_tech_option(self):
+        from mw5opt import datadir, model
+        from mw5opt.optimize import TECH
+        datadir.use(os.environ['MW5OPT_DATA'])
+        self.assertEqual({w['techbase'] for w in model.weapons(1)[0]} - set(TECH['all']), set())
+
     def test_mad_4a(self):
-        self.assertAlmostEqual(self.best('MAD-4A', '--goal', 'alpha'), 66.0, places=2)
-        self.assertAlmostEqual(self.best('MAD-4A', '--goal', 'dps', '--min-range', '300'), 9.39, places=2)
+        self.assertAlmostEqual(self.best('MAD-4A', '--goal', 'alpha'), 84.0, places=2)
+        self.assertAlmostEqual(self.best('MAD-4A', '--goal', 'dps', '--min-range', '300'), 16.01, places=2)
 
 
 if __name__ == '__main__':
