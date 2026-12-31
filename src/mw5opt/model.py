@@ -122,6 +122,7 @@ def mechs():
 
 
 # ------------------------------------------------------------------- weapons
+TIER_FILE = re.compile(r'_lvl\d+$', re.I)
 QUIRK_FIELDS = {'DamagePercentage_Quirk_C': 'dmg', 'HeatGeneratedPercentage_Quirk_C': 'heat',
                 'CooldownPercentage_Quirk_C': 'cd', 'RangePercentage_Quirk_C': 'range',
                 'SpeedPercentage_Quirk_C': 'speed', 'DurationPercentage_Quirk_C': 'dur',
@@ -152,9 +153,17 @@ def with_quirks(w, extra):
 
 
 def weapons(tier=1):
-    """One record per player weapon. Inner Sphere weapons use tier `tier`: 1 is the base asset with no
-    brand quirks; 0 and 2-5 use the `<Key>_Lvl<tier>` asset with its QuirkSet applied (falling back to
-    tier 1 when a weapon has no such asset). Clan weapons exist only at tier 6, with their quirks."""
+    """One record per player weapon, named by its KeyName. Inner Sphere weapons use tier `tier`: 1 is the
+    base asset with no brand quirks; 0 and 2-5 use the `<file>_Lvl<tier>` asset with its QuirkSet applied
+    (falling back to tier 1 when a weapon has no such asset). Clan weapons exist only at tier 6, with their
+    quirks.
+
+    The base asset of a weapon is any asset that is not a tier file (`_Lvl<n>`, in any case). Its file name
+    need not equal its KeyName: the LBX cluster autocannons (`LBXAutocannon10`, key
+    `LBXAutocannon10_Cluster`), the single-shot Ultra ACs (`UltraAutocannon10_Single`), `LargeXPulse` and the
+    misspelt `C-SmallPulselLaser` do not, and tier files take the base file's name, not the key. When several
+    assets share a KeyName (vehicle and NPC copies such as `MediumLaser_Leopard`), the one whose file name
+    equals the key wins."""
     st = slot_types()
     ammo = {}
     for objs in jl('ammo.json').values():
@@ -166,20 +175,27 @@ def weapons(tier=1):
     out, unknown_quirks = [], collections.Counter()
     all_weapons = jl('weapons.json')
     by_stem = {path.split('/')[-1].lower(): objs for path, objs in all_weapons.items()}
+    bases = {}   # KeyName -> (path, objs) of its base asset
     for path, objs in sorted(all_weapons.items()):
         e = first(objs, 'WeaponDataAsset')
         cls = e['_class'].replace('MW', '').replace('WeaponDataAsset', '')
         key = (e.get('Stats') or {}).get('KeyName')
         stem = path.split('/')[-1]
-        if cls not in ('Projectile', 'Missile', 'Trace') or not key or stem.lower() != key.lower():
-            continue  # tier variants (_Lvl*), brand variants, melee, AMS
+        if cls not in ('Projectile', 'Missile', 'Trace') or not key or TIER_FILE.search(stem):
+            continue  # melee, AMS, tier variants
+        if key not in bases or stem.lower() == key.lower():
+            bases[key] = (path, objs)
+    for key, (path, objs) in sorted(bases.items()):
+        e = first(objs, 'WeaponDataAsset')
+        cls = e['_class'].replace('MW', '').replace('WeaponDataAsset', '')
+        stem = path.split('/')[-1]
         slot = st.get((asset_name(e.get('WeaponSlotTypeAssetId')) or '').lower())
         if not slot or slot['type'] not in ('Energy', 'Ballistic', 'Missile'):
             continue  # turret / vehicle weapons without a mech slot
         techbase = (e.get('TechBase') or {}).get('TagName', '').split('.')[-1]
         got_tier = 6 if techbase == 'Clan' else 1
         if techbase != 'Clan' and tier != 1:
-            variant = by_stem.get(f'{key}_lvl{tier}'.lower())
+            variant = by_stem.get(f'{stem}_lvl{tier}'.lower())
             if variant:
                 e = first(variant, 'WeaponDataAsset'); got_tier = tier
         q = collections.defaultdict(float)

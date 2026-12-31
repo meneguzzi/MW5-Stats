@@ -8,7 +8,7 @@ Thus, we read the data directly from the player's own copy of the game and searc
 This repository contributes two tools.
 First, `mw5-data` finds the game's data file, reads the mech, weapon and upgrade data out of it, and stores it as JSON on the player's machine.
 Second, `mw5-optimize` finds, for a given mech, the build with the highest alpha strike or sustained DPS, or the whole trade-off between the two, optionally with mech upgrades and with armor as a further objective.
-Both need only Python 3.9 or later and its standard library.
+Both need only Python 3.11 or later and its standard library.
 The repository contains no game data, and every user generates it from a copy of the game they own.
 
 ## Installation
@@ -102,6 +102,7 @@ Finally, the game data does not say how upgrade bonuses combine, so we assume th
 We cross-checked the decoded data against [Sarna.net](https://www.sarna.net/wiki/MechWarrior_5:_Mercenaries).
 Hardpoint type and size counts match for 600 of the 615 variants that appear in both sources, and free tonnage at max armor matches for 620 of 630, where most of the remainder are mechs with built-in equipment that the base tonnage does not count.
 The number of upgrade slots matches for every one of the 523 variants we could pair by name.
+For the LB-X autocannons and the PPC-X, which fire several pellets per shot, damage, heat and cooldown match Sarna.net's values, with heat counted once per shot and damage per pellet.
 The examples in this README use the game data after the patch of 27 October 2026.
 
 ## Development
