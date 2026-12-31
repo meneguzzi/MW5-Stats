@@ -243,9 +243,15 @@ class RealData(unittest.TestCase):
         modelled = {w['name'] for w in model.weapons(1)[0]}
         self.assertEqual(keys - modelled, set())
 
+    def test_every_weapon_belongs_to_a_tech_option(self):
+        from mw5opt import datadir, model
+        from mw5opt.optimize import TECH
+        datadir.use(os.environ['MW5OPT_DATA'])
+        self.assertEqual({w['techbase'] for w in model.weapons(1)[0]} - set(TECH['all']), set())
+
     def test_mad_4a(self):
-        self.assertAlmostEqual(self.best('MAD-4A', '--goal', 'alpha'), 66.0, places=2)
-        self.assertAlmostEqual(self.best('MAD-4A', '--goal', 'dps', '--min-range', '300'), 9.39, places=2)
+        self.assertAlmostEqual(self.best('MAD-4A', '--goal', 'alpha'), 84.0, places=2)
+        self.assertAlmostEqual(self.best('MAD-4A', '--goal', 'dps', '--min-range', '300'), 16.01, places=2)
 
 
 if __name__ == '__main__':
