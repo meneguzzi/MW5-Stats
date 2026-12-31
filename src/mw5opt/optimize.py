@@ -46,10 +46,11 @@ from . import datadir
 from . import model
 from . import traits as upgrades
 from .loadout import time_to_overheat, free_tonnage
-from .heatsinks import HS_NAME, LOC_ABBR, heatsink_types, available_types, layout
+from .heatsinks import HS_NAME, LOC_ABBR, heatsink_types, layout
 from .goals import GOALS
 from . import backend
 from . import fill as filling
+from . import availability
 from .search import Optimiser
 
 
@@ -107,7 +108,8 @@ def parser(T):
     ap.add_argument('--min-range', type=float, default=0, help='drop weapons with max range below this (m)')
     ap.add_argument('--exclude', default='', help='comma-separated weapon names to leave out')
     ap.add_argument('--year', type=int, help='leave out weapons and heat sinks that the game data introduces after '
-                    'this year, e.g. 3025 (mechs and upgrades have no date in the data)')
+                    'this year, e.g. 3025; heat sinks you ask for, or that the mech comes with, stay, with a warning '
+                    '(mechs and upgrades have no date in the data)')
     ap.add_argument('--heatsinks', default='mixed',
                     help='mixed | chassis | single | double | clan-double | comma list, e.g. single,double')
     ap.add_argument('--solver', default='python', choices=list(backend.BACKENDS),
@@ -134,7 +136,7 @@ def make_problem(a, T, M=None):
         sys.exit(f"the upgrades take {sum(t.slots for t in fixed)} slots; {mech['key']} has {mech['traitslots']}")
     keep = {'IS': ('InnerSphere', 'LosTech'), 'Clan': ('Clan',), 'all': ('InnerSphere', 'LosTech', 'Clan')}[a.tech]
     excl = {x.strip() for x in a.exclude.split(',') if x.strip()}
-    available = [w for w in W if in_year(w, a.year)]
+    available = [w for w in W if availability.in_year(w, a.year)]
     fixed_fx = upgrades.Effects(fixed)   # only fixed upgrades change range: auto never picks range upgrades
     pool = [w for w in available if w['techbase'] in keep and w['name'] not in excl and
             model.with_quirks(w, fixed_fx.weapon_quirks(w['tag']))['maxrange'] >= a.min_range]
@@ -142,18 +144,10 @@ def make_problem(a, T, M=None):
         hs_types = heatsink_types(a.heatsinks, mech['heatsink'])
     except KeyError as e:
         sys.exit(f'unknown heat sink type {e}; use single, double, clan-double, mixed or chassis')
-    try:
-        hs_types = available_types(a.heatsinks, hs_types, a.year)
-    except ValueError as e:
-        sys.exit(f'--heatsinks {a.heatsinks}: {e}')
+    hs_types = availability.heatsink_types(a.heatsinks, hs_types, a.year, mech['heatsink'])
     goal = GOALS[a.goal]
     problem = backend.Problem(mech, pool, goal, hs_types, a.armor, a.ammo_minutes, not a.no_slots, T, fixed, auto, a.top)
     return problem, W, excl
-
-
-def in_year(w, year):
-    """Whether weapon record w is available in `year`; no year, or a weapon without a date, passes."""
-    return year is None or w['year'] is None or w['year'] <= year
 
 
 def find_mech(M, query):
@@ -218,6 +212,10 @@ def main(argv=None):
     except backend.BackendUnavailable as e:
         sys.exit(f'--solver {a.solver}: {e}')
     free = free_tonnage(mech, a.armor)
+    if a.year is not None:
+        for text in availability.warnings(mech, availability.stock_years(mech), a.year, a.heatsinks, hs_types,
+                                          problem.pool):
+            print(f'warning: {text}', file=sys.stderr)
     print(f"{mech['name']}: {mech['tons']} t, base {mech['basetons']} t, {a.armor:.0%} armor -> {free:.2f} t free; "
           f"heat cap {mech['heatcap']}, cooling {mech['cooling']}, chassis heat sinks {HS_NAME.get(mech['heatsink'])}, "
           f"{mech['slots']} equipment slots, {mech['traitslots']} upgrade slots; hardpoints {mech['hardpoints']}")

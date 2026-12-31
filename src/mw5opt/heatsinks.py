@@ -10,7 +10,6 @@ import collections
 from . import model
 
 HS = {'Single': (0.1, 1, 1), 'Double': (0.2, 2, 3), 'Double.Clan': (0.2, 2, 2)}  # cooling, capacity, slots
-HS_YEAR = {'Single': 2022, 'Double': 3040, 'Double.Clan': 3040}   # IntroDate of the game's heat-sink assets
 HS_NAME = {'Single': 'single', 'Double': 'IS double', 'Double.Clan': 'Clan double'}
 HS_ARG = {'single': 'Single', 'double': 'Double', 'clan-double': 'Double.Clan'}
 
@@ -23,17 +22,6 @@ def heatsink_types(arg, chassis):
     types = [HS_ARG[x.strip()] for x in arg.split(',')]
     return list(dict.fromkeys(types))
 
-
-
-def available_types(arg, types, year):
-    """The heat-sink `types` that --heatsinks `arg` gave and that exist in `year` (None: no limit). 'mixed' uses
-    what the year offers; any other value asks for its types explicitly, so one that comes later raises
-    ValueError."""
-    late = [t for t in types if year is not None and HS_YEAR[t] > year]
-    if late and (arg != 'mixed' or len(late) == len(types)):
-        raise ValueError(' and '.join(f'{HS_NAME[t]} heat sinks appear in {HS_YEAR[t]}' for t in late)
-                         + f', after --year {year}')
-    return [t for t in types if t not in late]
 
 
 LOC_ABBR = {'Head': 'H', 'CenterTorso': 'CT', 'LeftTorso': 'LT', 'RightTorso': 'RT',

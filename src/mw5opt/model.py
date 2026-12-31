@@ -247,6 +247,34 @@ def weapons(tier=1):
     return out, unknown_quirks
 
 
+def stock_equipment_years(mech):
+    """{name: year} for the dated armor, structure and stock weapons of mech record `mech`."""
+    out = {}
+    armor = {k: v for objs in jl('armor.json').values() for k, v in objs.items()}
+    for name in (mech['armor'], mech['structure']):
+        year = armor.get(name, {}).get('YearAvailable')
+        if year:
+            out[re.sub(r'(?<=[a-z])(?=[A-Z])', ' ', name)] = year
+    loadout = next((o for p, o in jl('loadouts.json').items() if p.split('/')[-1] == mech['key'] + '_Loadout'), None)
+    if loadout:
+        assets = {p.split('/')[-1]: o for p, o in jl('weapons.json').items()}
+
+        def ids(o):
+            if isinstance(o, dict):
+                if 'PrimaryAssetName' in o:
+                    yield o['PrimaryAssetName']
+                o = list(o.values())
+            if isinstance(o, list):
+                for v in o:
+                    yield from ids(v)
+        for name in set(ids(loadout)) & set(assets):
+            e = first(assets[name], 'WeaponDataAsset')
+            year = intro_year(e.get('IntroDate'))
+            if year:
+                out[e.get('Name', name)] = year
+    return out
+
+
 def write_summary(verbose=True):
     """Write model.json (the flattened records) into the data folder and print a summary."""
     M = mechs(); W, uq = weapons()
