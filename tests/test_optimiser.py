@@ -54,6 +54,67 @@ class HeatModel(unittest.TestCase):
         self.assertFalse(loadout.alpha_fireable(30, 30))
 
 
+class WeaponSelection(unittest.TestCase):
+    """Which weapon assets model.weapons turns into records, on a made-up data folder."""
+
+    @staticmethod
+    def asset(key, damage, quirk=0):
+        return {'Asset': {
+            '_class': 'MWTraceWeaponDataAsset', 'Stats': {'KeyName': key}, 'Tonnage': 1,
+            'TechBase': {'TagName': 'TechBase.InnerSphere'},
+            'WeaponSlotTypeAssetId': {'Id': {'PrimaryAssetName': 'Test_SlotType'}},
+            'StatsData': {'Cooldown': 1, 'Trace': {'DamageOverDuration': damage}},
+            'QuirkSet': {'QuirkList': [{'Quirk': 'DamagePercentage_Quirk_C', 'Value': quirk}] if quirk else []}}}
+
+    def setUp(self):
+        import json, tempfile
+        from mw5opt import datadir
+        self.datadir = datadir
+        self.tmp = tempfile.TemporaryDirectory()
+        data = {
+            'weapons.json': {
+                'Weapons/Plain': self.asset('Plain', 10),
+                'Weapons/Plain_Lvl3': self.asset('Plain', 10, 0.1),
+                'Weapons/Shot': self.asset('Shot_Cluster', 20),          # file name differs from the key
+                'Weapons/Shot_LvL3': self.asset('Shot_Cluster', 20, 0.5),  # its tier file follows the file name
+                'Weapons/APlain_Vehicle': self.asset('Plain', 99),        # copy that shares a key, sorted first
+            },
+            'slottypes.json': {'Slots/Test': {'Test_SlotType': {
+                '_class': 'MWSlotTypeDataAsset', 'SlotName': 'Medium Energy', 'SlotSize': 1}}},
+            'ammo.json': {},
+        }
+        for name, content in data.items():
+            with open(os.path.join(self.tmp.name, name), 'w') as f:
+                json.dump(content, f)
+        datadir.use(self.tmp.name)
+
+    def tearDown(self):
+        self.datadir.use(None)
+        self.tmp.cleanup()
+
+    def damage(self, tier):
+        from mw5opt import model
+        return {w['name']: round(w['dmg'], 6) for w in model.weapons(tier)[0]}
+
+    def test_every_base_asset_gives_one_record(self):
+        self.assertEqual(self.damage(1), {'Plain': 10, 'Shot_Cluster': 20})
+
+    def test_tier_files_follow_the_base_file_name(self):
+        self.assertEqual(self.damage(3), {'Plain': 11, 'Shot_Cluster': 30})
+
+
+class ShotgunWeapons(unittest.TestCase):
+    def test_heat_is_per_firing_and_damage_per_pellet(self):
+        # a one-firing, 8-pellet shot (like the PPC-X): 8 x 3 damage, but the heat of one firing
+        from fixtures import cannon
+        from mw5opt import model
+        w = cannon('Shotgun', 'M', 7, 3, 7, 2.5, 0)
+        w.update(times=1, proj=8, ammopershot=0)
+        m = loadout.weapon_metrics(model.apply_quirks(w, {}), 3)
+        self.assertAlmostEqual(m['dmg'], 24)
+        self.assertAlmostEqual(m['heat'], 7)
+
+
 class HeatSinkPlacement(unittest.TestCase):
     def test_doubles_go_whole_into_one_location(self):
         m = mech({}, slots_by_loc={'LeftTorso': 4, 'RightTorso': 2}, enginehs=0)
@@ -161,6 +222,26 @@ class RealData(unittest.TestCase):
             optimize.main(list(args) + ['--top', '1'])
         line = next(l for l in out.getvalue().splitlines() if l.startswith('#1'))
         return float(line.split()[2].rstrip(',') if 'alpha' in line.split()[1] else line.split()[3])
+
+    def test_every_base_weapon_asset_is_modelled(self):
+        # every mech weapon asset that is not a tier file (_Lvl<n>) must give a record, whatever its file name
+        import json, re
+        from mw5opt import datadir, model
+        datadir.use(os.environ['MW5OPT_DATA'])
+        with open(datadir.path('weapons.json')) as f:
+            raw = json.load(f)
+        st = model.slot_types()
+        keys = set()
+        for path, objs in raw.items():
+            e = next((v for v in objs.values() if str(v.get('_class', '')).endswith('WeaponDataAsset')), None)
+            if not e or re.search(r'(?i)_lvl\d+$', path):
+                continue
+            slot = st.get((model.asset_name(e.get('WeaponSlotTypeAssetId')) or '').lower())
+            kind = e['_class'].replace('MW', '').replace('WeaponDataAsset', '')
+            if kind in ('Projectile', 'Missile', 'Trace') and slot and slot['type'] in ('Energy', 'Ballistic', 'Missile'):
+                keys.add((e.get('Stats') or {}).get('KeyName'))
+        modelled = {w['name'] for w in model.weapons(1)[0]}
+        self.assertEqual(keys - modelled, set())
 
     def test_mad_4a(self):
         self.assertAlmostEqual(self.best('MAD-4A', '--goal', 'alpha'), 66.0, places=2)

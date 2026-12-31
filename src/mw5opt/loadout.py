@@ -18,7 +18,9 @@ EMPTY = Build(0.0, 0.0, 0.0, 0.0, ())
 def weapon_metrics(w, ammo_minutes):
     """Damage/heat per pull, cycle time and ammunition (rounded up to half tons) for one model.weapons() row."""
     if w['kind'] == 'Projectile':
-        cyc = w['cooldown'] + (w['times'] - 1) * w['delay']; dmg = w['proj'] * w['dmg']; heat = w['proj'] * w['heat']
+        # damage is per pellet, heat per firing: an LB-X or PPC-X shot of many pellets makes its heat once
+        # (Sarna: LB 10-X 13 damage and 1.3 heat, PPC-X 24 damage and 7 heat, at tier 1)
+        cyc = w['cooldown'] + (w['times'] - 1) * w['delay']; dmg = w['proj'] * w['dmg']; heat = w['times'] * w['heat']
     elif w['kind'] == 'Missile':
         per = w['missiles'] / w['volleys']
         cyc = w['cooldown'] + (per - 1) * w['interval'] + (w['volleys'] - 1) * w['delay']
