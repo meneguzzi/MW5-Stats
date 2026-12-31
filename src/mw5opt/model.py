@@ -2,7 +2,7 @@
 
 `write_summary()` also writes model.json, the flattened records, into the data folder; `mw5-data` calls it.
 """
-import os, re, json, collections
+import os, re, json, collections, datetime
 
 from . import datadir
 LOCS = ['Head', 'CenterTorso', 'LeftTorso', 'RightTorso', 'LeftArm', 'RightArm', 'LeftLeg', 'RightLeg']
@@ -123,6 +123,13 @@ def mechs():
 
 # ------------------------------------------------------------------- weapons
 TIER_FILE = re.compile(r'_lvl\d+$', re.I)
+
+
+def intro_year(ticks):
+    """The year of an asset's IntroDate, which counts 100 ns ticks from 1 January of year 1; None without one."""
+    if not ticks:
+        return None
+    return (datetime.datetime(1, 1, 1) + datetime.timedelta(microseconds=ticks // 10)).year
 QUIRK_FIELDS = {'DamagePercentage_Quirk_C': 'dmg', 'HeatGeneratedPercentage_Quirk_C': 'heat',
                 'CooldownPercentage_Quirk_C': 'cd', 'RangePercentage_Quirk_C': 'range',
                 'SpeedPercentage_Quirk_C': 'speed', 'DurationPercentage_Quirk_C': 'dur',
@@ -210,7 +217,7 @@ def weapons(tier=1):
         w = {'name': key, 'kind': cls, 'type': slot['type'], 'size': slot['size'], 'tier': got_tier,
              'tag': (e.get('WeaponType') or {}).get('TagName', ''),
              'tons': e.get('Tonnage', 0), 'cbill': (sd.get('CBillBaseValueBigInt') or {}).get('Value', 0),
-             'techbase': techbase,
+             'techbase': techbase, 'year': intro_year(e.get('IntroDate')),
              'source': source_of(path), 'display': e.get('Name', key),
              'quirks': ', '.join((f'{k}{v:+.2f}s' if k == 'cd_s' else f'{k}{v:+.0%}') for k, v in sorted(q.items()) if v)}
         tag = (sd.get('AmmoType') or {}).get('TagName')
@@ -238,6 +245,34 @@ def weapons(tier=1):
         w['_raw'] = raw; w['_q'] = dict(q)  # kept so that mech upgrades can re-apply quirks (with_quirks)
         out.append(apply_quirks(w, q))
     return out, unknown_quirks
+
+
+def stock_equipment_years(mech):
+    """{name: year} for the dated armor, structure and stock weapons of mech record `mech`."""
+    out = {}
+    armor = {k: v for objs in jl('armor.json').values() for k, v in objs.items()}
+    for name in (mech['armor'], mech['structure']):
+        year = armor.get(name, {}).get('YearAvailable')
+        if year:
+            out[re.sub(r'(?<=[a-z])(?=[A-Z])', ' ', name)] = year
+    loadout = next((o for p, o in jl('loadouts.json').items() if p.split('/')[-1] == mech['key'] + '_Loadout'), None)
+    if loadout:
+        assets = {p.split('/')[-1]: o for p, o in jl('weapons.json').items()}
+
+        def ids(o):
+            if isinstance(o, dict):
+                if 'PrimaryAssetName' in o:
+                    yield o['PrimaryAssetName']
+                o = list(o.values())
+            if isinstance(o, list):
+                for v in o:
+                    yield from ids(v)
+        for name in set(ids(loadout)) & set(assets):
+            e = first(assets[name], 'WeaponDataAsset')
+            year = intro_year(e.get('IntroDate'))
+            if year:
+                out[e.get('Name', name)] = year
+    return out
 
 
 def write_summary(verbose=True):

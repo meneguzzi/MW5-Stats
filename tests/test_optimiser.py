@@ -103,6 +103,64 @@ class WeaponSelection(unittest.TestCase):
         self.assertEqual(self.damage(3), {'Plain': 11, 'Shot_Cluster': 30})
 
 
+class AvailabilityYear(unittest.TestCase):
+    def test_intro_date_counts_ticks_from_year_one(self):
+        from mw5opt import model
+        self.assertEqual(model.intro_year(725493888000000000), 2300)   # the Medium Laser's IntroDate
+        self.assertEqual(model.intro_year(0), None)
+        self.assertEqual(model.intro_year(None), None)
+
+    def test_filter_keeps_the_year_itself_and_undated_weapons(self):
+        from mw5opt.availability import in_year
+        self.assertTrue(in_year({'year': 3037}, 3037))
+        self.assertFalse(in_year({'year': 3037}, 3036))
+        self.assertTrue(in_year({'year': None}, 3000))
+        self.assertTrue(in_year({'year': 3037}, None))
+
+    def types(self, arg, year, chassis='Single'):
+        from mw5opt import availability
+        return availability.heatsink_types(arg, heatsinks.heatsink_types(arg, chassis), year, chassis)
+
+    def warn(self, year, arg='mixed', chassis='Single', stock=None, tech='InnerSphere'):
+        from mw5opt import availability
+        m = mech({'Energy-L': 1}, heatsink=chassis)
+        return availability.warnings(m, stock or {}, year, arg, self.types(arg, year, chassis), [{'techbase': tech}])
+
+    def test_mixed_heat_sinks_use_what_the_year_offers(self):
+        self.assertEqual(self.types('mixed', 3039), ['Single'])
+        self.assertEqual(self.types('mixed', 3040), ['Single', 'Double'])
+        self.assertEqual(self.types('mixed', None), ['Single', 'Double'])
+        self.assertEqual(self.warn(3039), [])
+
+    def test_explicit_double_heat_sinks_stay_with_a_warning(self):
+        for arg, types in (('double', ['Double']), ('single,double', ['Single', 'Double']),
+                           ('clan-double', ['Double.Clan'])):
+            self.assertEqual(self.types(arg, 3025), types)
+            text, = self.warn(3025, arg)
+            self.assertIn('3040', text)
+            self.assertIn(f'--heatsinks {arg} asks for them', text)
+            self.assertEqual(self.warn(3040, arg), [])
+
+    def test_a_mech_keeps_the_double_heat_sinks_it_comes_with(self):
+        for arg, types in (('mixed', ['Single', 'Double']), ('chassis', ['Double'])):
+            self.assertEqual(self.types(arg, 3025, 'Double'), types)
+            self.assertIn('the mech comes with them', self.warn(3025, arg, 'Double')[0])
+        self.assertEqual(self.warn(3025, 'single', 'Double'), [])
+
+    def test_later_stock_equipment_gives_a_warning(self):
+        stock = {'ER PPC': 3037, 'Medium Laser': 2300}
+        text, = self.warn(3025, stock=stock)
+        self.assertIn('TST-1 comes with equipment from after 3025', text)
+        self.assertIn('ER PPC (3037)', text)
+        self.assertNotIn('Medium Laser', text)
+        self.assertEqual(self.warn(3037, stock=stock), [])
+        self.assertEqual(self.warn(None, stock=stock), [])
+
+    def test_clan_weapons_before_the_invasion_give_a_warning(self):
+        self.assertIn('Clan', self.warn(3048, tech='Clan')[0])
+        self.assertEqual(self.warn(3049, tech='Clan'), [])
+
+
 class WeaponClasses(unittest.TestCase):
     W = [{'name': n, 'tag': t} for n, t in (
         ('LRM10', 'Weapon.Missile.LRM.LRM10'), ('LRM10_Artemis', 'Weapon.ArtemisMissile.LRM.LRM10'),
@@ -322,6 +380,14 @@ class RealData(unittest.TestCase):
                 keys.add((e.get('Stats') or {}).get('KeyName'))
         modelled = {w['name'] for w in model.weapons(1)[0]}
         self.assertEqual(keys - modelled, set())
+
+    def test_stock_equipment_dates(self):
+        from mw5opt import availability, datadir, model
+        datadir.use(os.environ['MW5OPT_DATA'])
+        M = {m['key']: m for m in model.mechs()}
+        self.assertEqual(availability.stock_years(M['AS7-D-H'])['IS double heat sinks'], 3040)
+        self.assertLessEqual(max(availability.stock_years(M['AS7-D-H']).values()), 3061)
+        self.assertLessEqual(max(availability.stock_years(M['MAD-3R']).values()), 3025)   # a 3025-era mech
 
     def test_every_weapon_belongs_to_a_specific_class(self):
         from mw5opt import datadir, model, weaponclass

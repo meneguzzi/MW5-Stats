@@ -23,6 +23,7 @@ def heatsink_types(arg, chassis):
     return list(dict.fromkeys(types))
 
 
+
 LOC_ABBR = {'Head': 'H', 'CenterTorso': 'CT', 'LeftTorso': 'LT', 'RightTorso': 'RT',
             'LeftArm': 'LA', 'RightArm': 'RA', 'LeftLeg': 'LL', 'RightLeg': 'RL'}
 
